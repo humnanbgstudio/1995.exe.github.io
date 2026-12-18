@@ -88,7 +88,42 @@ const plaza95=(()=>{
     }finally{clearTimeout(timer)}
   }
   let channel='',mode='',people=[],timer,epoch=0
-  const count=()=>people.filter(p=>p.chat).length
+  let rooms=[],currentRoom='',roomPage=0,startRooms=false,roomNote=''
+  const count=()=>people.filter(p=>p.rooms?.includes('1')??p.chat).length
+  const here=()=>people.filter(p=>p.rooms?.includes(currentRoom)??p.chat)
+  const activeRoom=()=>rooms.find(r=>r.id===currentRoom)
+  function directory(){
+    mode='rooms'
+    roomPage=Math.min(roomPage,Math.max(0,Math.ceil(rooms.length/8)-1))
+    show([['    공개 대화방    /    번호를 누르면 바로 입장합니다.','yellow'],
+      ['    번호    방 이름                                      인원','stripe'],
+      ...rooms.slice(roomPage*8,roomPage*8+8).map(r=>[
+        '    '+pad(r.id,8)+pad(r.title,43)+String(r.count).padStart(3)+'명'+(r.owner===member.number?'  내 방':''),'cyan',r.id]),
+      ...(rooms.length>8?[[['    P 이전   ','N 다음'],'yellow',['P','N']]]:[]),
+      '', ['    A  방 만들기     또는  /개설 방 이름','yellow','A'],
+      '    /닫기  개설자만 방 안에서 사용    마지막 퇴장 시 자동 종료',
+      '    방 이름과 대화에 개인정보를 쓰지 마세요.    ESC 광장으로',
+      ...(roomNote?[[roomNote,'yellow']]:[])])
+  }
+  function chooseRoom(key,raw){
+    if(key==='M'||key==='BYE'||key==='종료'||key==='처음')return false
+    if(key==='P'||key==='N'){
+      roomPage=Math.max(0,roomPage+(key==='P'?-1:1));directory()
+    }else if(key==='A'||key==='/개설'||raw.startsWith('/개설 ')){
+      if(raw.startsWith('/개설 '))connect('chat',{title:raw.slice(4).trim()})
+      else{
+        mode='createRoom'
+        draw([...head('공개 대화방 개설'),'',
+          ['    방 이름을 입력하고 Enter를 누르세요.  (1~20자)','yellow'],
+          '    예) 밤참 이야기    /    주말 야구 모임','',
+          '    광장 회원은 누구나 승인 없이 입장할 수 있습니다.',
+          ['    실명이나 연락처 등 개인정보를 입력하지 마세요.','yellow'],
+          '    마지막 사람이 나가면 방이 닫힙니다.','',foot,'    ESC  방 목록으로'],'방 이름 >>',false)
+      }
+    }else if(rooms.some(r=>r.id===key))connect('chat',{room:key})
+    else error95('방 번호 또는 A를 입력하세요.')
+    return true
+  }
   function release(id){
     if(id&&website95){website95.request('leave',{channel:id}).catch(()=>{});return}
     if(id)fetch('/api/plaza/leave',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -302,6 +337,7 @@ const plaza95=(()=>{
       ...(bulletin?[['    공지  '+bulletin,'yellow']]:[]),
       ...(muted?[['    현재 글쓰기와 대화가 제한되어 있습니다.','red']]:[]),
       [channel?'    열린 광장  '+people.length+'명 접속     사랑방  '+count()+'명 대화 중':'    접속자 확인 중…','stripe'],'',
+      ['    R  공개 대화방      방 만들기 · 목록 · 바로 입장','yellow','R'],
       ['    C  사랑방 입장      회원 공개 대화','cyan','C'],
       ['    W  광장 접속자      대화 중인 회원 확인','cyan','W'],'',
       ['    B  자유게시판       새 댓글 '+inboxCounts.replies+'개','cyan','B'],
@@ -314,21 +350,26 @@ const plaza95=(()=>{
   function roster(){
     show([['    접속자 명단    '+people.length+'명 접속   /   '+count()+'명 대화 중','yellow'],
       ['    통신번호    별명                         위치','stripe'],
-      ...people.map(p=>'    '+String(p.number).padStart(6,'0')+'      '+pad(p.nick+(p.number===member.number?' (나)':''),29)+(p.chat?'사랑방':'광장')),
+      ...people.map(p=>'    '+String(p.number).padStart(6,'0')+'      '+pad(p.nick+(p.number===member.number?' (나)':''),29)+(p.chat?rooms.filter(r=>p.rooms?.includes(r.id)).map(r=>r.title).join(', ')||'사랑방':'광장')),
       '',['    C  사랑방 입장       ESC  광장으로','cyan','C']])
   }
   function chatHeader(){
-    draw([['  BLUENET    /    열린 광장    /    사랑방                         ROOM 01','stripe'],
+    const r=activeRoom()
+    draw([['  BLUENET  /  ROOM '+currentRoom+'   '+(r?.title||'입장 중…'),'stripe'],
+      ...(r?.owner===member.number?[['  /닫기  이 방 닫기','yellow','/닫기']]:[]),
       ['  '+member.nick+' 님   ·   입장 후의 대화만 표시됩니다.','yellow'],
       ['  /누구  접속자     /w 별명 내용  귓속말    /신고 별명    Esc 퇴장','cyan'],foot],
       '대화 >>',false)
   }
   function update(data){
+    const roomChange=JSON.stringify(rooms)!==JSON.stringify(data.rooms)
+    rooms=data.rooms||[]
     const changed=JSON.stringify(people)!==JSON.stringify(data.people)
     const notified=bulletin!==data.notice||muted!==data.muted||data.counts.mail!==inboxCounts.mail||data.counts.replies!==inboxCounts.replies
     bulletin=data.notice;muted=data.muted
     inboxCounts=data.counts
     people=data.people
+    if(mode==='rooms'&&roomChange)directory()
     if(mode==='lobby'&&(changed||notified))lobby()
     if(mode==='list'&&changed)roster()
     if(mode!=='chat')return
@@ -345,27 +386,38 @@ const plaza95=(()=>{
     show([['    '+err.message,'red'],'    대화 전송 여부를 확인할 수 없습니다.',
       ['    R  광장 다시 연결','cyan','R']],{R:'me'})
   }
-  async function connect(next){
+  async function connect(next,selection={},note=''){
     stop()
     mode=next
+    roomNote=note
+    currentRoom=''
     const id=epoch
     if(mode==='chat')chatHeader()
+    else if(mode==='rooms')directory()
     else lobby()
     async function poll(){
       if(id!==epoch)return
       if(page!=='plaza'||line!=='on')return stop()
       try{
         const entering=!channel
-        const data=await request(entering?'enter':'poll',entering?{mode,number:String(member.number)}:{channel})
+        const data=await request(entering?'enter':'poll',entering?{mode,number:String(member.number),...selection}:{channel})
         if(id!==epoch||page!=='plaza'||line!=='on'){
           if(entering)release(data.channel)
           return
         }
+        if(data.closed)return connect('rooms',{},'    개설자가 방을 닫았습니다.')
         channel=data.channel
+        if(entering&&mode==='chat'){
+          currentRoom=data.room||'1'
+          rooms=data.rooms||[]
+          chatHeader()
+        }
         update(data)
         timer=setTimeout(poll,mode==='chat'?600:1400)
       }catch(err){
-        if(id===epoch&&page==='plaza')lost(err)
+        if(id!==epoch||page!=='plaza')return
+        if(next==='chat'&&!channel&&[400,403,404,429].includes(err.status))return connect('rooms',{},'    '+err.message)
+        lost(err)
       }
     }
     await poll()
@@ -379,13 +431,19 @@ const plaza95=(()=>{
       else lost(err)
     }
   }
+  function leaveRoom(){return connect(currentRoom&&currentRoom!=='1'?'rooms':'lobby')}
   function chatCommand(raw){
-    if(['/나가기','/exit','/q'].includes(raw.toLowerCase()))return connect('lobby')
+    if(raw==='/닫기'){
+      if(activeRoom()?.owner!==member.number)return error95('직접 만든 방만 닫을 수 있습니다.')
+      if(confirm('모두 퇴장하고 이 방을 닫을까요?'))speak({action:'close'})
+      return
+    }
+    if(['/나가기','/exit','/q'].includes(raw.toLowerCase()))return leaveRoom()
     if(!channel)return error95('입장 중입니다. 잠시 후 다시 입력하세요.')
     const protect=raw.match(/^\/(차단|해제|신고)(?:\s+(\S+))?$/)
     if(protect)return safety(protect[2],{'차단':'block','해제':'unblock','신고':'report'}[protect[1]])
     if(['/누구','/who'].includes(raw.toLowerCase())){
-      append95('  사랑방 '+count()+'명  /  '+people.filter(p=>p.chat).map(p=>p.nick).join(', '),'cyan')
+      append95('  '+(activeRoom()?.title||'사랑방')+' '+here().length+'명  /  '+here().map(p=>p.nick).join(', '),'cyan')
     }else if(raw.startsWith('/')){
       const parts=raw.match(/^\/(?:w|귓속말)\s+(\S+)\s+(.+)$/i)
       if(!parts)return error95('/w 별명 내용   /누구   /나가기')
@@ -396,19 +454,21 @@ const plaza95=(()=>{
     notice(mode==='chat'?'/누구  /w 별명 내용  /차단 별명  /해제 별명  /신고 별명  /나가기':'광장 메뉴의 약호를 입력하거나 마우스로 선택하세요.')
   }
   function back(){
+    if(mode==='createRoom'){directory();return true}
     if(mode==='letters'){
       if(entry)readBox(box,offset)
       else{++view;actions={};mode='lobby';lobby()}
       return true
     }
-    if(mode==='chat'){connect('lobby');return true}
+    if(mode==='chat'){leaveRoom();return true}
+    if(mode==='rooms'){roomNote='';mode='lobby';lobby();return true}
     if(mode==='list'){mode='lobby';lobby();return true}
     stop()
     return false
   }
   function menu(){
     if(member){
-      connect('lobby')
+      connect(startRooms?'rooms':'lobby');startRooms=false
     }else{
       show([['    블루넷 시험 개통    /    회원 안내','yellow'],'',
         ['    1  신규 가입       '+(openSignup?'별명만 입력하세요':'일회용 가입권 필요'),'cyan','1'],
@@ -420,7 +480,8 @@ const plaza95=(()=>{
         {'1':'join','2':'login','3':'recover'})
     }
   }
-  async function open(op='me'){
+  async function open(op='me',directoryFirst=false){
+    startRooms=directoryFirst
     stop(op==='logout'||op==='all')
     const ticket=++serial
     page='plaza'
@@ -448,6 +509,11 @@ const plaza95=(()=>{
     }catch(e){if(page==='plaza')error95(e.message)}
   }
   function command(key,raw){
+    if(mode==='createRoom'){
+      if(raw.trim())connect('chat',{title:raw.trim()})
+      else directory()
+      return true
+    }
     if(mode==='chat'){
       if(key==='BYE')hangup()
       else chatCommand(raw)
@@ -466,7 +532,9 @@ const plaza95=(()=>{
       }
       return false
     }
+    if(mode==='rooms')return chooseRoom(key,raw)
     if(mode==='lobby'||mode==='list'){
+      if(key==='R'){roomPage=0;roomNote='';directory();return true}
       if(key==='B'||key==='E'){readBox(key==='B'?'board':'inbox');return true}
       if(key==='C'){connect('chat');return true}
       if(key==='W'||key==='WHO'){mode='list';roster();return true}

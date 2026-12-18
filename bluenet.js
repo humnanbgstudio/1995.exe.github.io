@@ -54,7 +54,7 @@ function main(){
   for(let i=1;i<=5;i++)rows.push([['         '+pad(i+'. '+titles[i],34),(i+5)%10+'. '+titles[(i+5)%10]],'', [i,(i+5)%10]])
   rows.push(['  '+'-'.repeat(76),'cyan'],
     ['         GO PLAZA   열린 광장   /   회원 가입 · 로그인','cyan','GO PLAZA'],
-    ['         L. 실제 친구 대화실   /   초대장 만들기 · 참여하기','yellow','L'],
+    ['         L. 실제 대화실   /   광장 공개방 · 링크방','yellow','L'],
     ['         95. 송년 특집   /   뉴스·가요·영화·생활 등 12개 자료실','cyan','95'],[['     GO 약호 찾기','   GO CHAT 가상 대화실','   WHO 접속자','   M 첫화면','   BYE 종료'],'',['GO','GO CHAT','WHO','M','BYE']],
     ['     ↑ ↓ 선택   ← → 열 이동   Enter 확인   Ctrl+↑ 이전 명령','cyan'],'',
     ['  '+pad('BlueLine Communications',48)+'가상 회선   과금 없음','stripe'])

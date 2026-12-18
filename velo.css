@@ -121,8 +121,6 @@ hr{border:1px inset white;width:100%}
 .workRow{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:2px 0;overflow-wrap:anywhere}.workRow button:first-child{flex:1;text-align:left;overflow-wrap:anywhere}.workRow button:last-child{flex:none}
 
 #liveControls input{min-width:40px;width:auto}
-#joinRequests{display:flex;gap:2px;align-items:center}
-#joinRequests select{max-width:134px;height:25px}
 
 /* Fixed cell metrics keep the pointer, IME caret and 80-column output aligned. */
 #screen .phosphor{color:#5ff;text-shadow:1px 2px #005b80;font-weight:bold}

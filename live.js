@@ -1,7 +1,7 @@
 // Separate, opt-in, transient WebRTC room. Never transmit the offline profile.
 const online95=(()=>{
   let peer,host,room,secret,nick,invite='',members=[],posts=[],running=false,joined=false,serial=0,timeout
-  const links=new Map(),pending=new Map(),pattern=/^([a-f0-9]{32})\.([a-f0-9]{32})$/
+  const links=new Map(),pattern=/^([a-f0-9]{32})\.([a-f0-9]{32})$/
   const valid=name=>typeof name==='string'&&/^[가-힣A-Za-z0-9_]{1,12}$/.test(name)
   function acceptLink(s){
     const code=s.trim().split('#blue95=').at(-1)
@@ -21,7 +21,7 @@ const online95=(()=>{
   function stop(){
     running=joined=false;serial++;clearTimeout(timeout)
     peer?.destroy();peer=null;host=null;secret=room=''
-    links.clear();pending.clear();members=[];posts=[]
+    links.clear();members=[];posts=[]
     $('#liveControls')?.remove()
     const bar=$('.content .bar.brandbar')
     if(bar)bar.hidden=false
@@ -30,8 +30,9 @@ const online95=(()=>{
     if(running)return
     if(page==='transfer')clearInterval(transferTimer)
     page='live'
-    draw([...head('실제 친구 대화실    /    초대 전용'),'',
-      ['     1  방 만들기       1 별명','yellow','1'],
+    draw([...head('실제 대화실    /    공개방과 링크방'),'',
+      ...(plaza95.enabled?[['     R  광장 공개방     목록 · 개설 · 바로 입장','cyan','R'],'']:[]),
+      ['     1  링크방 만들기       1 별명','yellow','1'],
       ['     2  초대받은 방     2 별명','yellow','2'],'',
       '     친구가 보낸 링크를 아래 명령 칸에 붙여넣고 Enter를 누르세요.',
       '     별명은 한글·영문·숫자 1~12자입니다. 예) 1 여울','',
@@ -49,7 +50,7 @@ const online95=(()=>{
     clearTimeout(timeout);joined=true
     draw([...head('실제 친구 대화실   /   '+nick),
       ['  /누구    /귓속말 별명 내용    /글 내용    /목록    /퇴장','cyan'],
-      host?'  방장이 접속을 승인했습니다.':'  초대 링크를 복사해 친구에게 보내세요. /승인 별명 또는 /거절 별명',
+      host?'  대화방에 입장했습니다.':'  링크가 있는 사람은 누구나 바로 입장합니다.',
       foot],'실제 대화 >>',false)
     if(host)return
     const bar=$('#cmd').closest('.content').querySelector('.bar')
@@ -65,8 +66,7 @@ const online95=(()=>{
     },box)
     button('새 링크',()=>{
       secret=uuid();input.value=link()
-      for(const c of pending.values())c.close()
-      pending.clear();updateRequests();say('기존 초대장이 만료되었습니다.');$('#cmd').focus()
+      say('기존 초대장이 만료되었습니다.');$('#cmd').focus()
     },box)
     button('나가기',()=>back(),box)
   }
@@ -99,27 +99,7 @@ const online95=(()=>{
       for(const id of new Set([from,d.to]))send(id,packet)
     }else broadcast(packet)
   }
-  function updateRequests(){
-    const box=$('#liveControls')
-    if(!box)return
-    $('#joinRequests')?.remove()
-    if(!pending.size)return
-    const pane=document.createElement('span')
-    pane.id='joinRequests'
-    const list=document.createElement('select')
-    list.setAttribute('aria-label','접속 요청')
-    for(const name of pending.keys())list.add(new Option(name,name))
-    pane.append(list)
-    for(const [label,allow] of [['승인',true],['거절',false]]){
-      button(label,()=>{decide(list.value,allow);$('#cmd').focus()},pane)
-    }
-    box.append(pane)
-  }
-  function decide(name,allow){
-    const c=pending.get(name)
-    if(!c?.open)return say('대기 중인 별명을 확인하세요.','red')
-    pending.delete(name);updateRequests()
-    if(!allow||links.size>=7){c.send({deny:true});setTimeout(()=>c.close(),200);return}
+  function admit(name,c){
     links.set(name,c);c.send({ok:true})
     for(const text of [...posts].reverse()){
       const [,from,body]=text.match(/^<([^>]+)> (.*)$/)
@@ -128,7 +108,7 @@ const online95=(()=>{
     list()
   }
   function accept(c,gen){
-    if(host||!joined||pending.size+links.size>=7)return c.close()
+    if(host||!joined||links.size>=7)return c.close()
     const key=secret,nonce=uuid()
     let who='',last=0,phase=0,challenge
     const timer=setTimeout(()=>{if(!who||links.get(who)!==c)c.close()},65000)
@@ -136,7 +116,6 @@ const online95=(()=>{
     c.on('close',()=>{
       clearTimeout(timer)
       if(gen!==serial)return
-      if(pending.get(who)===c){pending.delete(who);updateRequests()}
       if(links.get(who)===c){links.delete(who);list()}
     })
     c.on('data',async d=>{
@@ -152,9 +131,8 @@ const online95=(()=>{
         if(c.open)c.send({nonce,auth})
       }else if(phase===1&&challenge){
         phase=2
-        if(await proof(key,'guest'+challenge)!==d.auth||gen!==serial||key!==secret||!c.open||pending.has(who)||members.includes(who)||links.size+pending.size>=7)return c.close()
-        pending.set(who,c);updateRequests()
-        say('*** '+who+' 님이 접속을 요청했습니다.  /승인 '+who+'   /거절 '+who,'yellow')
+        if(await proof(key,'guest'+challenge)!==d.auth||gen!==serial||key!==secret||!c.open||members.includes(who)||links.size>=7)return c.close()
+        clearTimeout(timer);admit(who,c)
         Sound.bell()
       }else c.close()
     })
@@ -194,8 +172,8 @@ const online95=(()=>{
             if(await proof(secret,'host'+challenge)!==d.auth)return c.close()
             const auth=await proof(secret,'guest'+challenge)
             if(gen!==serial||!c.open)return
-            authed=true;c.send({auth});say('방장 승인 대기 중 ...')
-            clearTimeout(timeout);timeout=setTimeout(()=>fail('승인 대기 시간이 초과되었습니다.'),65000)
+            authed=true;c.send({auth});say('입장 중 ...')
+            clearTimeout(timeout);timeout=setTimeout(()=>fail('입장 시간이 초과되었습니다.'),65000)
           }else if(d.deny)fail('입장이 거절되었습니다.')
           else if(authed&&d.ok)showRoom()
         })
@@ -206,6 +184,7 @@ const online95=(()=>{
     if(raw==='/퇴장'||raw==='P'||raw==='M')return back()
     if(raw.toUpperCase()==='BYE')return hangup()
     if(!running){
+      if(raw.toUpperCase()==='R'&&plaza95.enabled)return plaza95.open('me',true)
       if(acceptLink(raw))return open()
       const [kind,name]=raw.split(/\s+/)
       if(['1','2'].includes(kind))return begin(kind==='1',name||profile.id)
@@ -213,9 +192,9 @@ const online95=(()=>{
     }
     if(!joined||!raw)return
     const [cmd,name,...rest]=raw.split(/\s+/)
-    if(cmd==='/누구')return say('접속 '+members.join(', ')+'    대기 '+[...pending.keys()].join(', '))
+    if(cmd==='/누구')return say('접속 '+members.join(', '))
     if(cmd==='/목록')return say(posts.join('\n')||'게시물이 없습니다.')
-    if(!host&&['/승인','/거절'].includes(cmd))return decide(name,cmd==='/승인')
+    if(['/승인','/거절'].includes(cmd))return error95('링크방은 바로 입장합니다.')
     const whisper=cmd==='/귓속말'
     if(whisper&&!members.includes(name))return error95('접속한 별명을 확인하세요.')
     const packet={kind:whisper?'whisper':cmd==='/글'?'post':'talk',to:whisper?name:'',body:whisper?rest.join(' '):cmd==='/글'?raw.slice(3):raw}
