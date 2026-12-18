@@ -107,6 +107,10 @@ const Sound=(()=>{
       tones(12.08,.1,.17,1200,1800)
     },true)
   }
+  function key(){
+    if(!ctx||!opt.volume||call)return
+    play(.045,({tones})=>{tones(0,.018,.12,620,1320);tones(.018,.023,.06,390)})
+  }
   const bell=()=>play(.6,({tones})=>{tones(0,.16,.32,830);tones(.18,.31,.26,622)})
   const noise=()=>play(.35,({segment})=>segment(0,.34,.32,()=>Math.random()*2-1))
   function fm(note,bass){
@@ -127,5 +131,5 @@ const Sound=(()=>{
       }
     })
   }
-  return {harbor,fm,enable,volume,stop,boot,dial,bell,noise,get playing(){return !!call},get context(){return ctx}}
+  return {key,harbor,fm,enable,volume,stop,boot,dial,bell,noise,get playing(){return !!call},get context(){return ctx}}
 })()

@@ -103,13 +103,14 @@ function append95(text,cls=''){
 }
 function commandKey(e){
   if(composing||e.isComposing||e.keyCode===229||!menu.hidden)return
+  if(!e.repeat&&e.key==='Enter'&&line!=='dial')Sound.key()
   const input=$('#cmd'),out=screen95()
   if(e.key==='Enter'){
     e.preventDefault()
     if(line==='dial')return
     const value=input.value.trim()||choices[selected]?.key||''
     input.value='';cursor()
-    if(value&&!['compose','room','newid','live'].includes(page))history95.push(value)
+    if(value&&!['compose','room','newid','live','plaza'].includes(page))history95.push(value)
     histPos=history95.length;submit(value)
   }else if(['Escape',' '].includes(e.key)&&finishPrint&&!input.value){
     e.preventDefault();skipPrint()
@@ -168,11 +169,33 @@ function commate(){
     try{await navigator.clipboard.writeText(value);notice('화면 글자를 복사했습니다.')}
     catch{getSelection().selectAllChildren(screen95());notice('Ctrl+C를 누르세요.')}
   }
-  const transfer=()=>line==='on'&&!['compose','live'].includes(page)?submit('GO DATA'):notice('BlueNet에 먼저 로그인하십시오.')
-  const help=()=>line==='on'&&!['compose','live'].includes(page)?submit('HELP'):notice('F2 전화번호부  /  D 전화걸기  /  ESC 취소')
+  const transfer=()=>page==='plaza'?notice('광장을 나간 뒤 파일 전송을 선택하세요.'):line==='on'&&!['compose','live'].includes(page)?submit('GO DATA'):notice('BlueNet에 먼저 로그인하십시오.')
+  const help=()=>page==='plaza'?plaza95.help():line==='on'&&!['compose','live'].includes(page)?submit('HELP'):notice('F2 전화번호부  /  D 전화걸기  /  ESC 취소')
   const tools=[['전화걸기',dial,'dial'],['연결 종료',hangup,'stop'],['전화번호부',phonebook,'phone'],['파일 전송',transfer,'data'],['화면 저장',capture,'save'],['화면 지우기',reset,'clear'],['환경설정',settings,'settings'],['도움말',help,'help']]
   const groups=[[tools[4],['끝내기',()=>closeWindow(b.parentElement)]],tools.slice(0,2),[tools[2]],[tools[3]],[tools[5],['복사',copyText],['전체 선택',()=>getSelection().selectAllChildren(screen95())]],[tools[6]],[tools[7]]]
-  ;['파일(F)','통신(C)','전화번호부(D)','전송(T)','편집(E)','환경설정(O)','도움말(H)'].forEach((label,i)=>button(label,e=>popup(e.currentTarget,groups[i]),$('.menus',b)))
+  const tabs=['파일(F)','통신(C)','전화번호부(D)','전송(T)','편집(E)','환경설정(O)','도움말(H)']
+  const triggers=tabs.map((label,i)=>{
+    const el=button(label,()=>openTab(i),$('.menus',b))
+    el.setAttribute('aria-keyshortcuts','Alt+'+label.at(-2))
+    el.onpointerenter=()=>{if(!menu.hidden&&menu.owner95===b&&menu.tab95!==i)openTab(i)}
+    return el
+  })
+  function openTab(i){
+    popup(triggers[i],groups[i])
+    menu.owner95=b;menu.tab95=i
+    const hints={'끝내기':'F10','전화번호부':'F2','도움말':'F1'}
+    for(const el of $$('button',menu)){
+      const hint=hints[el.textContent.trim()]
+      if(hint)el.dataset.hint=hint
+    }
+  }
+  b.levelMenu=e=>{
+    const i=e.altKey&&!e.ctrlKey?tabs.findIndex(t=>t.at(-2)===e.key.toUpperCase()):-1
+    if(i>=0){openTab(i);return true}
+    if(!menu.hidden&&menu.owner95===b&&['ArrowLeft','ArrowRight'].includes(e.key)){
+      openTab((menu.tab95+tabs.length+(e.key==='ArrowRight'?1:-1))%tabs.length);return true
+    }
+  }
   for(const [name,fn,k] of tools){
     const el=button(k==='dial'?' 전화걸기':'',()=>{fn();if(topWin?.key==='com')input.focus()},$('.bar',b))
     el.title=name;el.setAttribute('aria-label',name);el.append(icon(k))
@@ -189,15 +212,24 @@ function commate(){
 }
 function idle(reason=''){
   page='idle';stage='대기';status95()
-  draw(['','','',['  +-------------------------------------------------------------------------+','cyan'],
-    ['  |                         C O M M A T E   1 . 0                           |','cyan'],
-    ['  +-------------------------------------------------------------------------+','cyan'],'',
-    [center('컴메이트  /  한글 통신 에뮬레이터'),'yellow'],'',center('BlueLine Communications     1995. 12.'),'','','',
-    ['             D   전화걸기            F2  전화번호부','cyan','D'],
-    ['             O   환경설정            H   도움말','cyan','O'],'',
-    '             처음 이용하시면 D를 입력하고 Enter를 누르십시오.',
-    '             일반 모드는 오프라인입니다. 실제 친구 모임은 별도 접속합니다.','',
-    ['             '+reason,'red']],'명령 >>',false)
+  const logo=['01110 01110 10001  10001 01110 11111 11111',
+              '10001 10001 11011  11011 10001 00100 10000',
+              '10000 10001 10101  10101 11111 00100 11110',
+              '10001 10001 10001  10001 10001 00100 10000',
+              '01110 01110 10001  10001 10001 00100 11111']
+  const row=(left,right,a,b)=>[[pad('             '+left,40),'    '+right],'cyan',[a,b]]
+  draw(['',['  '+pad(' COM MATE  /  한글 통신 프로그램',59)+'VERSION 1.0     ','stripe'],'',
+    ...logo.map(l=>[center(l.replaceAll('0',' ').replaceAll('1','#')),'phosphor']),
+    [center('B L U E L I N E    C O M M U N I C A T I O N S'),'cyan'],'',
+    ['  '+'='.repeat(76),'cyan'],
+    [center('블루넷   /   '+opt.number+'     '+opt.port+'     '+opt.rate+' bps     8-N-1'),'yellow'],
+    ['  '+'-'.repeat(76),'cyan'],'',
+    row('D   전화걸기','F2  전화번호부','D','F2'),'',
+    row('O   환경설정','H   도움말','O','H'),'',
+    ['  '+'='.repeat(76),'cyan'],
+    center('D를 입력하고 Enter를 누르거나 전화걸기를 선택하세요.'),
+    [center('가상 회선   /   실제 친구와 대화하려면 접속 후 GO LIVE'),'cyan'],'',
+    [center(reason),'red']],'명령 >>',false)
 }
 function phonebook(){
   const b=win('phone',520,404,'전화번호부  -  ComMate')
@@ -278,6 +310,7 @@ function connect(){
   })
 }
 function hangup(){
+  if(page==='plaza')plaza95.stop()
   if(line==='off')return
   $('#notice')?.remove()
   if(page==='compose')cacheDraft()
@@ -303,7 +336,7 @@ function status95(){
   $('#clock').textContent=stamp().slice(-5)
   if(!$('#state'))return
   const {day,month,fee}=usage()
-  $('#state').textContent=stage
+  $('#state').textContent=stage;$('#state').dataset.line=line
   $('#rate').textContent=opt.rate+' bps';$('#port').textContent=opt.port
   $('#time').textContent=elapsed(session)
   $('#bill').textContent='오늘 '+elapsed(day)+' 월 '+elapsed(month)+' 가상 '+fee+'원'
@@ -326,9 +359,11 @@ setInterval(()=>{
 },1000)
 window.addEventListener('pagehide',()=>{if(page==='compose')cacheDraft();save();Sound.stop()})
 document.addEventListener('keydown',e=>{
-  if(topWin?.key!=='com'||!menu.hidden||e.isComposing||!$('#vga').hidden)return
-  if(e.key==='F10'){e.preventDefault();closeWindow(topWin);return}
+  if(topWin?.key!=='com'||e.isComposing||!$('#vga').hidden)return
+  if(topWin.body.levelMenu?.(e)){e.preventDefault();return}
+  if(!menu.hidden)return
+  if(e.key==='F10'){menu.hidden=true;e.preventDefault();closeWindow(topWin);return}
   if(e.key===' '&&line==='dial'){e.preventDefault();connect()}
-  if(e.key==='F1'){e.preventDefault();if(line==='on')submit('HELP');else notice('전화번호부 F2 / 전화걸기 D')}
+  if(e.key==='F1'){menu.hidden=true;e.preventDefault();if(page==='plaza')plaza95.help();else if(line==='on')submit('HELP');else notice('전화번호부 F2 / 전화걸기 D')}
   if(e.key==='Escape'&&e.target!==$('#cmd')){e.preventDefault();$('#cmd').focus();if(line==='dial')hangup();else back()}
 })

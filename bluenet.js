@@ -10,14 +10,19 @@ function loginScreen(){
   const rows=['','',...head('블 루 넷  PC통신'),[center('새로운 세상과 만나는 즐거움'),'cyan'],'',
     center('BlueLine Communications   ·   1995. 12. 16'),'','',
     ['          GUEST     손님으로 둘러보기 (종료하면 기록이 지워집니다.)','yellow','GUEST']]
+  if(plaza95.enabled)rows.push(['          GO PLAZA  열린 광장 회원 가입 · 로그인','cyan','GO PLAZA'])
   if(stored)rows.push(['          '+pad(stored.id,10)+'저장한 개인 ID로 접속','cyan',stored.id])
   else if(db)rows.push(['          NEW       새 개인 ID 만들기 (이 브라우저에 저장)','cyan','NEW'])
   else rows.push(['          개인 저장소를 열 수 없습니다. GUEST로 접속하십시오.','red'])
   rows.push('','          비밀번호는 필요 없습니다. 실제 개인정보는 입력하지 마세요.','',foot,
-    '          오프라인 모의 통신입니다. 대화 상대는 모두 가상 인물입니다.')
+    '          기본 대화실은 모의 통신입니다. 실제 친구와 대화하려면 GO LIVE.')
   draw(rows,'이용자 ID >>')
 }
 function signIn(id){
+  if(id==='GO PLAZA'&&page==='login'&&plaza95.enabled){
+    signIn('GUEST')
+    return plaza95.open()
+  }
   if(id==='NEW'&&!stored&&db){
     page='newid'
     draw([...head('신규 이용자 등록'),'   영문자로 시작하는 영문, 숫자, 밑줄 3~12자.','   ID와 활동 기록을 이 브라우저에 저장합니다. ESC 취소.'],'새 ID >>')
@@ -47,9 +52,10 @@ function main(){
     ['     읽지 않은 편지 '+count+'통'+(online95.invitation?'    [초대장 도착] GO LIVE':''),'yellow'],
     ['  '+ '-'.repeat(76),'cyan'],'']
   for(let i=1;i<=5;i++)rows.push([['         '+pad(i+'. '+titles[i],34),(i+5)%10+'. '+titles[(i+5)%10]],'', [i,(i+5)%10]])
-  rows.push('', ['  '+'-'.repeat(76),'cyan'],
+  rows.push(['  '+'-'.repeat(76),'cyan'],
+    ['         GO PLAZA   열린 광장   /   회원 가입 · 로그인','cyan','GO PLAZA'],
     ['         L. 실제 친구 대화실   /   초대장 만들기 · 참여하기','yellow','L'],
-    ['         95. 송년 특집   /   뉴스·가요·영화·생활 등 12개 자료실','cyan','95'],'     GO CHAT 가상 대화실   WHO 가상 접속자   M 첫화면   BYE 종료',
+    ['         95. 송년 특집   /   뉴스·가요·영화·생활 등 12개 자료실','cyan','95'],[['     GO 약호 찾기','   GO CHAT 가상 대화실','   WHO 접속자','   M 첫화면','   BYE 종료'],'',['GO','GO CHAT','WHO','M','BYE']],
     ['     ↑ ↓ 선택   ← → 열 이동   Enter 확인   Ctrl+↑ 이전 명령','cyan'],'',
     ['  '+pad('BlueLine Communications',48)+'가상 회선   과금 없음','stripe'])
   draw(rows)
@@ -58,6 +64,7 @@ function back(){
   if(line==='login'){if(page==='newid')loginScreen();else hangup();return}
   if(line!=='on')return
   if(page==='compose'){cacheDraft();go(draft.back);return}
+  if(page==='plaza'&&plaza95.back())return
   if(page==='live'){online95.stop();return go('main')}
   if(page==='transfer')return cancelTransfer()
   if(edition95.backPage())return
@@ -70,6 +77,7 @@ function go(where){
   if(where==='main')return main()
   if(where==='help')return draw([...head('이용 안내'),
     '   메뉴 번호를 입력한 뒤 Enter를 누르십시오. 항목을 눌러도 됩니다.','',
+    '   GO         약호 목록          GO 대화    대화 서비스 찾기',
     '   GO 95      송년 특집          GO QUIZ    장학 퀴즈',
     '   GO NEWS    뉴스               GO DISC    가요 음반 수첩',
     '   GO CHAT    대화실             GO MAIL    전자우편',
@@ -85,11 +93,30 @@ function go(where){
     '   기록은 개인 ID 접속 시에만 저장됩니다. GUEST 기록은 종료 시 삭제.'])
   content(where)
 }
+let goResults=[]
+function serviceDirectory(term){
+  const entries=[...mainKeys.map((code,i)=>[code.toUpperCase(),titles[i]]),
+    ['LIVE','실제 친구 대화실'],['PLAZA','열린 광장'],['95','송년 특집'],['WEATHER','날씨'],['QUIZ','장학 퀴즈'],
+    ['MUSIC','음악 동호회'],['LOVE','연애 상담'],...sections95.map(s=>[s.code,s.title])]
+  const matches=entries.filter(([code,name])=>(code+' '+name).toUpperCase().includes(term))
+  roomSerial++
+  page='directory'
+  goResults=matches.map(([code])=>'GO '+code)
+  const lines=[]
+  for(let i=0;i<matches.length;i+=2){
+    const pair=matches.slice(i,i+2)
+    lines.push([pair.map(([code,name],j)=>pad(' '+pad((i+j+1)+'.',4)+pad('GO '+code,13)+name.slice(0,10),40)),'',goResults.slice(i,i+2)])
+  }
+  draw([...head('서비스 약호 찾기    /    '+(term.slice(0,16)||'전체')), ...lines,
+    ...(lines.length?[]:['   일치하는 서비스가 없습니다.']),foot,
+    '   번호 선택    GO 검색어    GO 전체 목록    M 첫화면'],'이동 >>')
+}
 function submit(raw){
   skipPrint()
   const u=raw.toUpperCase()
   if(line==='off'){
     if(['D','전화','전화걸기',''].includes(u))return dial()
+    if(u==='F2')return phonebook()
     if(u==='O')return settings()
     if(u==='H'||u==='HELP')return notice('D 전화걸기 / F2 전화번호부 / O 환경설정')
     return error95('D 또는 F2로 접속하십시오.')
@@ -98,11 +125,20 @@ function submit(raw){
   if(line==='login'){if(page==='idle')return;if(u==='BYE')return hangup();return signIn(u)}
   if(page==='compose')return writeLine(raw)
   if(page==='live')return online95.command(raw)
+  if(page==='plaza'){
+    if(plaza95.command(u,raw))return
+    if(!['M','처음','BYE','종료','P','이전','GO LIVE','GO PLAZA','L'].includes(u))return error95('메뉴에 표시된 명령을 입력하세요.')
+    plaza95.stop()
+    if(u==='L')return online95.open()
+  }
+  if(u==='GO PLAZA'&&page!=='transfer')return plaza95.open()
   if(u==='GO LIVE'||page==='main'&&u==='L')return online95.open()
   if(['BYE','종료'].includes(u))return hangup()
   if(u==='CLS'){screen95().replaceChildren();choices=[];return}
   if(['M','처음'].includes(u))return go('main')
   if(['P','이전'].includes(u))return back()
+  if(page==='directory'&&/^\d+$/.test(u)&&goResults[Number(u)-1])return submit(goResults[Number(u)-1])
+  if(u==='GO'&&!['room','transfer'].includes(page))return serviceDirectory('')
   if(edition95.route(raw,u))return
   const target=u.replace(/^GO\s+/,'').toLowerCase()
   if(target==='music'||target==='love')return openBoard(clubNames[target==='music'?2:8])
@@ -112,6 +148,7 @@ function submit(raw){
     if(['free','humor'].includes(route))return openBoard(route==='free'?'자유게시판':'유머게시판')
     return go(route)
   }
+  if(u.startsWith('GO ')&&!['room','transfer'].includes(page))return serviceDirectory(target.toUpperCase())
   handle(raw,u)
 }
 document.addEventListener('keydown',e=>{

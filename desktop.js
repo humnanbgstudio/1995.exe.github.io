@@ -74,6 +74,7 @@ function focusWin(w){
 function nextWindow(){focusWin([...wins.values()].filter(a=>!a.hidden).sort((a,b)=>b.style.zIndex-a.style.zIndex)[0])}
 function minimize(w){w.hidden=true;nextWindow()}
 function closeWindow(w){
+  if(w.key==='note'&&w.body.dataset.modified&&!confirm('저장하지 않은 메모를 닫을까요?'))return false
   if(w.key==='com'){hangup();clearTimers();composing=false;history95=[]}
   w.task.remove();w.remove();wins.delete(w.key);nextWindow();if(!topWin)DOS.focus()
 }
@@ -110,9 +111,9 @@ function win(key,width,height,title=names[key]){
   return w.body
 }
 function popup(anchor,items,start=false){
-  menu.replaceChildren()
+  menu.owner95=null;menu.replaceChildren()
   for(const [text,fn,key] of items){
-    const b=button((key?'  ':'')+text,()=>{menu.hidden=true;fn()},menu)
+    const b=button((key?'  ':'')+text,()=>{menu.hidden=true;Sound.key();fn();if(topWin?.key==='com')$('#cmd')?.focus()},menu)
     if(key)b.prepend(icon(key))
   }
   menu.hidden=false
@@ -134,6 +135,7 @@ function start(){
 $('#start').onclick=start;$('#start').prepend(icon('pc'))
 for(const key in names)$('#icons').append(shortcut(key))
 async function powerOff(){
+  if(wins.get('note')?.body.dataset.modified&&!confirm('저장하지 않은 메모를 버리고 종료할까요?'))return
   hangup();await save()
   profile=blank('')
   location.reload()
@@ -144,8 +146,9 @@ function desktop(){
   opt.seen=true;prefs()
   DOS.boot()
 }
-function power(){
+async function power(){
   Sound.enable();$('#power').hidden=true
+  await WorkDisk.loaded
   if(opt.skip&&opt.seen)return desktop()
   Sound.boot()
   const bios=$('#bios');bios.hidden=false
@@ -175,16 +178,38 @@ function openApp(key){
   }
   const b=win(key,464,340)
   b.innerHTML='<div class="bar"></div><div class="well grow"></div><div class="small pad"></div>'
-  const files=key==='trash'?[]:profile.files
-  if(key==='pc'){
-    for(const k of ['com','note','settings'])button(names[k],()=>openApp(k),$('.bar',b))
-    $('.well',b).append('C:\\  로컬 디스크 (850 MB)',document.createElement('hr'))
-    files.forEach(f=>button(f.name+'   '+f.size+' B',()=>note(f),$('.well',b)))
-    const disk=$('.well',b)
+  const work=WorkDisk.data,trash=key==='trash'
+  const files=trash?work.trash:work.files,disk=$('.well',b)
+  const refresh=err=>{
+    if(err)return notice(err)
+    for(const k of ['pc','trash'])if(wins.has(k))openApp(k)
+    focusWin(wins.get(key))
+  }
+  if(trash){
+    button('모두 비우기',()=>{WorkDisk.empty();refresh()},$('.bar',b))
+    if(!files.length)disk.textContent='휴지통이 비어 있습니다.'
+  }else{
+    for(const k of ['com','note','settings','trash'])button(names[k],()=>openApp(k),$('.bar',b))
+    disk.append('C:\\WORK  작업 디스크',document.createElement('hr'))
+    for(const path of work.folders)disk.append('[ '+path+' ]',document.createElement('br'))
+  }
+  for(const f of files){
+    const row=document.createElement('div');row.className='workRow';disk.append(row)
+    const label=f.path.slice(8)+'   '+new Blob([f.text]).size+' B'
+    if(trash){row.append(label);button('복원',()=>refresh(WorkDisk.undo(f)),row)}
+    else{
+      button(label,()=>note({...f,name:WorkDisk.leaf(f.path)}),row)
+      button('삭제',()=>refresh(WorkDisk.remove(f.path)),row)
+    }
+  }
+  if(!trash){
+    const downloads=(profile.id?profile:stored||profile).files
+    disk.append(document.createElement('hr'),'C:\\COMMATE\\DOWNLOAD'+(profile.id==='GUEST'?'  (손님 임시)':''),document.createElement('hr'))
+    downloads.forEach(f=>button(f.name+'   '+f.size+' B',()=>note(f),disk))
     disk.append(document.createElement('hr'),'D:  블루넷 12월 부록  [읽기 전용]',document.createElement('hr'))
     for(const [name,label,text] of edition95.deskFiles)button(name+'   '+label,()=>note({name,text}),disk)
-  }else $('.well',b).textContent='휴지통이 비어 있습니다.'
-  $('.small',b).textContent=files.length+'개 파일    '+(profile.id&&profile.id!=='GUEST'?profile.id:'임시 저장')
+  }
+  $('.small',b).textContent=files.length+'개 파일    '+(db&&!failed?'작업 디스크':'임시 저장')
 }
 function note(file){
   if(wins.has('note')&&!file)return focusWin(wins.get('note'))
@@ -193,9 +218,27 @@ function note(file){
   b.innerHTML='<div class="bar"><input class="grow" maxlength="50" aria-label="파일 이름"><button>저장</button></div><textarea class="grow" maxlength="60000" spellcheck="false"></textarea>'
   const name=$('input',b),area=$('textarea',b)
   delete b.dataset.modified
-  area.oninput=()=>b.dataset.modified='1'
+  name.oninput=area.oninput=()=>b.dataset.modified='1'
   name.value=file?.name||'문서.txt';area.value=file?.text||''
-  $('button',b).onclick=()=>{addFile(name.value.trim()||'문서.txt',area.value);delete b.dataset.modified}
+  let original=file?.path,prior=file?.text
+  const folder=original?WorkDisk.parent(original):WorkDisk.root
+  $('header b',b.parentElement).textContent='메모장  -  '+folder
+  $('button',b).onclick=()=>{
+    const path=folder+'\\'+(name.value.trim()||'문서.txt').toUpperCase()
+    const existing=WorkDisk.get(path)
+    if(existing&&(original!==path||prior!==existing.text)&&!confirm(path+' 파일을 덮어쓸까요?'))return
+    const error=WorkDisk.put(path,area.value,true)
+    if(error)return notice(error)
+    original=path;prior=area.value;name.value=WorkDisk.leaf(path)
+    delete b.dataset.modified
+    if(db&&!failed)notice(path+' 저장')
+    if(wins.has('pc')){openApp('pc');focusWin(wins.get('note'))}
+  }
+  b.onkeydown=e=>{
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
+      e.preventDefault();$('button',b).click()
+    }
+  }
   area.focus()
 }
 function calculator(){
@@ -224,7 +267,7 @@ function settings(){
   <label>출력 속도<select id="speed"><option value="normal">연출 속도</option><option value="real">실제 전송률 근사</option><option value="fast">즉시 출력</option></select></label></fieldset>
   <fieldset><legend>저장 자료 관리</legend><p id="storeInfo"></p>
   <div class="row"><button id="backup">백업</button><button id="import">불러오기</button><button id="wipe">전체 삭제</button><input type="file" hidden accept=".json"></div>
-  <p class="small">백업은 통신 ID 전용입니다. 전체 삭제 시 게임 기록도 지워집니다.</p></fieldset><div class="row right"><button id="done">확인</button></div></div>`
+  <p class="small">백업 대상은 개인 ID와 작업 디스크입니다. 전체 삭제 시 게임 기록도 지워집니다.</p></fieldset><div class="row right"><button id="done">확인</button></div></div>`
   $('#storeInfo',b).textContent=failed||!db?'저장소 사용 불가':stored?'개인 ID   '+stored.id:'등록된 개인 ID 없음'
   for(const el of $$('input[type=checkbox]',b)){
     el.checked=opt[el.id]
@@ -246,7 +289,7 @@ function settings(){
 document.addEventListener('keydown',e=>{
   if(desk.hidden||e.isComposing||!$('#vga').hidden)return
   if(!menu.hidden){
-    if(e.key==='Escape'){menu.hidden=true;focusWin(topWin)}
+    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();menu.hidden=true;focusWin(topWin)}
     else if(['ArrowDown','ArrowUp'].includes(e.key)){
       const list=$$('button',menu),i=list.indexOf(document.activeElement)
       list[(i+(e.key==='ArrowDown'?1:-1)+list.length)%list.length].focus();e.preventDefault()

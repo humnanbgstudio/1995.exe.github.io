@@ -117,3 +117,66 @@ hr{border:1px inset white;width:100%}
 #scroll95 button:focus{outline:none}
 .dos [data-app=com] .bar.brandbar{display:none}
 .dos #dos:has(~ #windows article){pointer-events:none}
+
+.workRow{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:2px 0;overflow-wrap:anywhere}.workRow button:first-child{flex:1;text-align:left;overflow-wrap:anywhere}.workRow button:last-child{flex:none}
+
+#liveControls input{min-width:40px;width:auto}
+#joinRequests{display:flex;gap:2px;align-items:center}
+#joinRequests select{max-width:134px;height:25px}
+
+/* Fixed cell metrics keep the pointer, IME caret and 80-column output aligned. */
+#screen .phosphor{color:#5ff;text-shadow:1px 2px #005b80;font-weight:bold}
+#screen a:hover{background:#006269;color:#fff;text-decoration:none}
+#screen a.picked{background:#5ff;color:#00a}
+#screen::selection,#screen *::selection,#cmd::selection{color:#000083;background:#ccc}
+.dos .menus{padding:3px 5px;background:#bbb;border-bottom:2px solid #333}
+.dos .menus button{padding:4px 8px;cursor:default}
+.dos .menus button:last-child:hover{color:white}
+aside button[data-hint]::after{content:attr(data-hint);float:right;margin-left:20px}
+aside button canvas{vertical-align:middle;margin-right:3px}
+.dos .status{gap:1px;background:#001263}
+.dos .status span{background:#006b72;color:#fff}
+.dos #state{color:#ff5;min-width:86px}
+#state::before{content:'';display:inline-block;width:6px;height:6px;box-shadow:0 0 0 1px #003f49,inset 1px 1px #fff8;margin-right:5px;background:#5a666c;vertical-align:2px}
+#state[data-line=dial]::before{background:#ffbf29;animation:flash .65s steps(2,end) infinite}
+#state:is([data-line=login],[data-line=on])::before{background:#55ff55}
+@media(prefers-reduced-motion:reduce){#state::before{animation:none!important}}
+
+/* BlueDOS file shell, 800 x 600 */
+#mdir{position:absolute;inset:0;background:#0000a0;color:#fff;outline:none;font:20px/24px Dot,monospace;user-select:none}
+#mdir button{font:inherit;color:inherit;background:none;border:0;box-shadow:none;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:default}
+#mdir button:hover{color:#ff5;background:#5050b0}
+.mdTop,.mdKeys{height:26px;background:#bbb;color:#000;display:flex;align-items:center;justify-content:space-between}
+.mdTop b{color:#fff;background:#a00;font-weight:normal;padding:0 10px}
+#mdir .mdTop button{padding:0 14px}
+.mdPanels{display:grid;grid-template-columns:1fr 1fr;height:498px;padding:5px;gap:6px}
+.mdPanel{border:3px double #5ff;min-width:0;padding:1px 4px;display:grid;grid-template-rows:24px 1fr 24px;grid-template-columns:minmax(0,1fr)}
+.mdPanel>button,.mdPanel>div:last-child{color:#5ff;text-align:center;background:#007070}
+#mdir .mdActive>button{color:#000;background:#5ff}
+#mdir .mdPanel>div button{display:block;width:100%;text-align:left;line-height:24px}
+.mdPanel span{float:right}
+#mdir .mdDir{color:#ff5}
+#mdir .mdExe{color:#5f5}
+#mdir .mdActive .mdPick{background:#0aa;color:#000}
+.mdInfo,.mdMessage{padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:25px;background:black}
+.mdMessage{color:#5ff}
+.mdKeys{background:#000}
+#mdir .mdKeys button{background:#0aa;color:black}
+#mdir .mdKeys button:hover,#mdir .mdDialog button:hover{background:#ff5;color:black}
+#mdir:has(.mdDialog)>:not(.mdDialog){pointer-events:none}
+.mdDialog{position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);background:#bbb;color:black;text-align:center;border:4px double black;box-shadow:10px 10px #0009;padding:14px;width:680px;overflow-wrap:anywhere}
+.mdDialog pre{white-space:pre-wrap;font:inherit;background:#000080;color:white;text-align:left;max-height:370px;overflow:auto;padding:10px;user-select:text}
+#mdir .mdDialog input{display:block;margin:16px 0;width:100%;background:#008;color:#fff}
+#mdir .mdDialog button{background:#007070;color:white;margin:0 10px}
+
+#plazaDialog{width:min(580px,95vw);background:#000080;color:#fff;border:4px double #5ff;box-shadow:8px 8px #0009;padding:16px;font:18px/1.45 Dot,monospace}
+#plazaDialog::backdrop{background:#0008}
+#plazaDialog>div{background:#008080;text-align:center}
+#plazaDialog label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0;color:#5ff}
+#plazaDialog input{flex:1 0 75%;min-width:0;font-size:17px;padding:4px}
+#plazaDialog input:read-only{user-select:text}
+#plazaDialog p{color:#ff5}
+#plazaDialog [role=alert]{color:#faa}
+#plazaDialog textarea{display:block;width:100%;height:min(28vh,200px);background:#000054;color:white;font:18px/1.35 Dot,monospace;padding:8px;resize:vertical;margin:10px 0;user-select:text}
+#plazaDialog form>div{font-size:16px;color:#5ff}
+#webIdentity95{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:1000000;background:#000080}

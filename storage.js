@@ -21,13 +21,18 @@ const ready=new Promise(resolve=>{
     }
   }catch{resolve()}
 })
-function commit(value){
+function commit(value,work){
   if(!db)return
-  stored=value
   const tx=db.transaction('disk','readwrite'),disk=tx.objectStore('disk')
-  if(value)disk.put(value,'personal');else disk.clear()
+  const before=stored
+  if(value)disk.put(value,'personal')
+  else if(work)disk.delete('personal')
+  else disk.clear()
+  if(work)disk.put(work,'work')
+  tx.commit?.()
+  stored=value
   return new Promise(resolve=>{
-    tx.onabort=()=>{failed=true;notice('저장 실패. 저장 공간을 확인하고 백업하십시오.');resolve(false)}
+    tx.onabort=()=>{if(stored===value)stored=before;failed=true;notice('저장 실패. 저장 공간을 확인하고 백업하십시오.');resolve(false)}
     tx.oncomplete=()=>resolve(true)
   })
 }
@@ -67,9 +72,9 @@ function validate(v){
   return out
 }
 function backup(){
-  if(!stored)return notice('저장된 개인 ID가 없습니다.')
+  const work=WorkDisk.data
   const link=document.createElement('a')
-  link.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,data:stored})],{type:'application/json'}))
+  link.href=URL.createObjectURL(new Blob([JSON.stringify({version:2,data:stored,work})],{type:'application/json'}))
   link.download='BlueNet-1995.json'
   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1500)
 }
@@ -77,12 +82,14 @@ async function restore(file){
   if(!file)return
   if(profile.id||line!=='off')return notice('접속을 종료한 후 불러오십시오.')
   try{
-    if(!db||file.size>5e6)throw Error()
+    if(!db||file.size>64*1024*1024)throw Error()
     const parsed=JSON.parse(await file.text())
-    if(parsed.version!==1)throw Error()
-    const value=validate(parsed.data)
-    if(line==='off'&&confirm(value.id+' 백업으로 현재 개인 자료를 교체할까요?')){
-      if(!await commit(value))throw Error()
+    if(![1,2].includes(parsed.version))throw Error()
+    const work=parsed.version===2?WorkDisk.validate(parsed.work):undefined
+    const value=work&&parsed.data===null?stored:validate(parsed.data)
+    const scope=work?(parsed.data?'개인 ID와 작업 디스크':'작업 디스크'):'개인 ID'
+    if(line==='off'&&confirm(scope+' 자료를 백업 내용으로 교체할까요?')){
+      if(!await commit(value,work))throw Error()
       location.reload()
     }
   }catch{notice('백업 형식 또는 저장 공간을 확인하십시오.')}
@@ -96,6 +103,6 @@ async function wipe(){
 }
 function addFile(name,text,size=text.length){
   profile.files.unshift({name,text,size});save()
-  notice('C:\\'+name+' 저장 완료'+(profile.id==='GUEST'?' (임시)':''))
+  notice('C:\\COMMATE\\DOWNLOAD\\'+name+' 저장 완료'+(profile.id==='GUEST'?' (임시)':''))
   if(wins.has('pc'))openApp('pc')
 }

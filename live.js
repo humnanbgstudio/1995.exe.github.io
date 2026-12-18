@@ -66,7 +66,7 @@ const online95=(()=>{
     button('새 링크',()=>{
       secret=uuid();input.value=link()
       for(const c of pending.values())c.close()
-      pending.clear();say('기존 초대장이 만료되었습니다.');$('#cmd').focus()
+      pending.clear();updateRequests();say('기존 초대장이 만료되었습니다.');$('#cmd').focus()
     },box)
     button('나가기',()=>back(),box)
   }
@@ -99,10 +99,26 @@ const online95=(()=>{
       for(const id of new Set([from,d.to]))send(id,packet)
     }else broadcast(packet)
   }
+  function updateRequests(){
+    const box=$('#liveControls')
+    if(!box)return
+    $('#joinRequests')?.remove()
+    if(!pending.size)return
+    const pane=document.createElement('span')
+    pane.id='joinRequests'
+    const list=document.createElement('select')
+    list.setAttribute('aria-label','접속 요청')
+    for(const name of pending.keys())list.add(new Option(name,name))
+    pane.append(list)
+    for(const [label,allow] of [['승인',true],['거절',false]]){
+      button(label,()=>{decide(list.value,allow);$('#cmd').focus()},pane)
+    }
+    box.append(pane)
+  }
   function decide(name,allow){
     const c=pending.get(name)
     if(!c?.open)return say('대기 중인 별명을 확인하세요.','red')
-    pending.delete(name)
+    pending.delete(name);updateRequests()
     if(!allow||links.size>=7){c.send({deny:true});setTimeout(()=>c.close(),200);return}
     links.set(name,c);c.send({ok:true})
     for(const text of [...posts].reverse()){
@@ -120,7 +136,7 @@ const online95=(()=>{
     c.on('close',()=>{
       clearTimeout(timer)
       if(gen!==serial)return
-      if(pending.get(who)===c)pending.delete(who)
+      if(pending.get(who)===c){pending.delete(who);updateRequests()}
       if(links.get(who)===c){links.delete(who);list()}
     })
     c.on('data',async d=>{
@@ -137,7 +153,7 @@ const online95=(()=>{
       }else if(phase===1&&challenge){
         phase=2
         if(await proof(key,'guest'+challenge)!==d.auth||gen!==serial||key!==secret||!c.open||pending.has(who)||members.includes(who)||links.size+pending.size>=7)return c.close()
-        pending.set(who,c)
+        pending.set(who,c);updateRequests()
         say('*** '+who+' 님이 접속을 요청했습니다.  /승인 '+who+'   /거절 '+who,'yellow')
         Sound.bell()
       }else c.close()
