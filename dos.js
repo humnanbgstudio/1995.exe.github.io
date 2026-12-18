@@ -67,7 +67,7 @@ const DOS=(()=>{
     if(WorkDisk.get(path))return WorkDisk.get(path).text
     if(path==='C:\\AUTOEXEC.BAT')return '@ECHO OFF\nPATH C:\\DOS;C:\\COMMATE\nLH HANGUL.COM\nSET BLASTER=A220 I5 D1 T4\nMENU'
     if(path==='C:\\CONFIG.SYS')return 'DEVICE=C:\\DOS\\HIMEM.SYS\nDOS=HIGH,UMB\nFILES=30\nBUFFERS=20'
-    if(path==='C:\\README.TXT')return 'HUMNANBG SOFT 1995\nCD GAMES → DIR → CD TRADE → TRADE.EXE\nCOM 통신 실행 / D 전화걸기 / GUEST 접속 / GO GAME 게임 공략'
+    if(path==='C:\\README.TXT')return 'HUMNANBG SOFT 1995\nCD GAMES → DIR → CD TRADE → TRADE.EXE\nCOM 통신 실행 / D 전화걸기 / 별명 입력 / C 사랑방 / R 공개 대화방'
     if(ids.includes(id)&&path==='C:\\GAMES\\'+id+'\\README.TXT')return games[id].name+'\n'+games[id].help+'\n숫자 행동 선택   F1 도움말   J 기록   M 음악   ESC 저장 후 종료'
     return edition95.deskFiles.find(f=>path==='D:\\'+f[0])?.[2]??(profile.id?profile:stored||profile).files.find(f=>path==='C:\\COMMATE\\DOWNLOAD\\'+f.name.toUpperCase())?.text
   }

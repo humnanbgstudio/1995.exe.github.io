@@ -84,14 +84,8 @@ hr{border:1px inset white;width:100%}
 .status span{flex:auto;text-align:center;font-size:14px;line-height:21px;white-space:nowrap}
 #notice{position:absolute;bottom:35px;right:6px;max-width:470px;z-index:99990;padding:10px;background:#ffffda;border:1px solid black}
 .stripe{background:#00a8ab;color:white;display:inline-block;width:100%;height:16px}
-#liveControls{display:flex;align-items:center}
-#liveControls input{width:250px}
-#liveControls button{font-size:14px}
 #screen a:hover{background:#000073}
 #screen a.picked{background:#5ff;color:#00a}
-#liveControls{position:static;height:30px;flex:none;gap:4px;padding:0;z-index:auto}
-#liveControls input{flex:1}
-#liveControls button{height:26px}
 #desk.dos,#dos{background:#000;color:#bbb}
 .dos #icons,.dos footer,.dos article header button:not(:last-child){display:none}
 #dos{position:absolute;inset:0;padding:12px 10px 0;font:19px/23px Dot,monospace;user-select:text}
@@ -120,7 +114,6 @@ hr{border:1px inset white;width:100%}
 
 .workRow{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:2px 0;overflow-wrap:anywhere}.workRow button:first-child{flex:1;text-align:left;overflow-wrap:anywhere}.workRow button:last-child{flex:none}
 
-#liveControls input{min-width:40px;width:auto}
 
 /* Fixed cell metrics keep the pointer, IME caret and 80-column output aligned. */
 #screen .phosphor{color:#5ff;text-shadow:1px 2px #005b80;font-weight:bold}
@@ -172,11 +165,7 @@ aside button canvas{vertical-align:middle;margin-right:3px}
 #plazaDialog>div{background:#008080;text-align:center}
 #plazaDialog label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0;color:#5ff}
 #plazaDialog input{flex:1 0 75%;min-width:0;font-size:17px;padding:4px}
-#plazaDialog input:read-only{user-select:text}
 #plazaDialog p{color:#ff5}
-#plazaDialog #privacy95{border:2px solid #ff5;padding:8px;margin:10px 0;color:white;background:#000054}
-#privacy95 strong{color:#ff5}
 #plazaDialog [role=alert]{color:#faa}
 #plazaDialog textarea{display:block;width:100%;height:min(28vh,200px);background:#000054;color:white;font:18px/1.35 Dot,monospace;padding:8px;resize:vertical;margin:10px 0;user-select:text}
 #plazaDialog form>div{font-size:16px;color:#5ff}
-#webIdentity95{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:1000000;background:#000080}

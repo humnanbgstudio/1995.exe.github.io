@@ -12,7 +12,7 @@ const website95=(()=>{
   function init(){
     if(ready)return ready
     frame=document.createElement('iframe')
-    frame.title='블루넷 회원 접속'
+    frame.title='블루넷 공개 광장'
     frame.id='webIdentity95'
     frame.hidden=true
     frame.referrerPolicy='no-referrer'
@@ -50,45 +50,20 @@ const website95=(()=>{
       port.postMessage({id,op,data})
     })
   }
-  async function identify(op){
-    checkTime()
-    await init()
-    frame.hidden=false
-    document.querySelector('#pc').inert=true
-    frame.focus()
-    try{return await request('identity',op)}
-    finally{
-      frame.hidden=true
-      document.querySelector('#pc').inert=false
-      document.querySelector('#cmd')?.focus()
-    }
-  }
-  return {request,identify}
+  return {request}
 })()
 const plaza95=(()=>{
-  const enabled=!!website95||location.hostname==='127.0.0.1'&&!!document.querySelector('meta[name="blue95-pilot"]')
-  let serial=0,member,options={},openSignup=false
-  function show(rows,actions={}){
-    options=actions
-    draw([...head('열린 광장     GO PLAZA'),...rows,'',foot,
-      ['    M  종합 안내로 돌아가기','cyan','M']],'광장 >>',false)
+  let member,joining=false
+  function show(rows){
+    draw([...head('블루넷    /    공개 광장'),...rows,'',foot,
+      ['    ESC 돌아가기     BYE 접속 종료','cyan']],'광장 >>',false)
   }
   async function request(op,data={}){
-    if(website95)return website95.request(op,data)
-    const controller=new AbortController()
-    const timer=setTimeout(()=>controller.abort(),5000)
-    try{
-      const res=await fetch('/api/plaza/'+op,{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify(data),cache:'no-store',signal:controller.signal})
-      const body=await res.json()
-      if(!res.ok)throw {notice:body.error,status:res.status}
-      return body
-    }catch(e){
-      throw Object.assign(Error(e.notice||'회선 연결 실패. 서버를 확인하고 다시 시도하세요.'),{status:e.status})
-    }finally{clearTimeout(timer)}
+    if(!website95)throw Error('공식 홈페이지에서 접속하세요.')
+    return website95.request(op,data)
   }
   let channel='',mode='',people=[],timer,epoch=0
-  let rooms=[],currentRoom='',roomPage=0,startRooms=false,roomNote=''
+  let rooms=[],currentRoom='',roomPage=0,roomNote=''
   const count=()=>people.filter(p=>p.rooms?.includes('1')??p.chat).length
   const here=()=>people.filter(p=>p.rooms?.includes(currentRoom)??p.chat)
   const activeRoom=()=>rooms.find(r=>r.id===currentRoom)
@@ -106,7 +81,7 @@ const plaza95=(()=>{
       ...(roomNote?[[roomNote,'yellow']]:[])])
   }
   function chooseRoom(key,raw){
-    if(key==='M'||key==='BYE'||key==='종료'||key==='처음')return false
+    if(key==='M'||key==='처음'){back();return true}
     if(key==='P'||key==='N'){
       roomPage=Math.max(0,roomPage+(key==='P'?-1:1));directory()
     }else if(key==='A'||key==='/개설'||raw.startsWith('/개설 ')){
@@ -116,7 +91,7 @@ const plaza95=(()=>{
         draw([...head('공개 대화방 개설'),'',
           ['    방 이름을 입력하고 Enter를 누르세요.  (1~20자)','yellow'],
           '    예) 밤참 이야기    /    주말 야구 모임','',
-          '    광장 회원은 누구나 승인 없이 입장할 수 있습니다.',
+          '    누구나 승인 없이 입장할 수 있습니다.',
           ['    실명이나 연락처 등 개인정보를 입력하지 마세요.','yellow'],
           '    마지막 사람이 나가면 방이 닫힙니다.','',foot,'    ESC  방 목록으로'],'방 이름 >>',false)
       }
@@ -124,171 +99,23 @@ const plaza95=(()=>{
     else error95('방 번호 또는 A를 입력하세요.')
     return true
   }
-  function release(id){
-    if(id&&website95){website95.request('leave',{channel:id}).catch(()=>{});return}
-    if(id)fetch('/api/plaza/leave',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({channel:id}),keepalive:true}).catch(()=>{})
-  }
-  function stop(logout=false){
-    bulletin='';muted=false
-    ++epoch; ++view; actions={};entry=null
-    inboxCounts={mail:0,replies:0}
+  let bulletin='',muted=false
+  const release=id=>request('leave',{channel:id}).catch(()=>{})
+  function stop(){
+    ++epoch
     clearTimeout(timer)
-    if(!logout)release(channel)
+    if(channel)release(channel)
     channel='';mode='';people=[]
   }
-  const boxes={board:'자유게시판',inbox:'받은 편지함',sent:'보낸 편지함'}
-  let inboxCounts={mail:0,replies:0},view=0,box,offset,entry,part,actions={}
-  function short(s,n){
-    if(width(s)<=n)return s
-    let result=''
-    for(const c of s){
-      if(width(result+c)>n-2)break
-      result+=c
-    }
-    return result+'..'
-  }
-  function date(seconds){
-    const d=new Date(seconds*1000)
-    return two(d.getMonth()+1)+'/'+two(d.getDate())+' '+two(d.getHours())+':'+two(d.getMinutes())
-  }
-  function link(label,key,fn,color='cyan'){
-    actions[key]=fn
-    return [label,color,key]
-  }
-  function buttons(...items){
-    return [items.map(a=>a[0]),'cyan',items.map(a=>a[1])]
-  }
-  function flip(rows,number,more,load){
-    const nav=[]
-    if(number)nav.push(link('   P 이전 쪽','P',()=>load(number-1)))
-    if(more)nav.push(link('   N 다음 쪽','N',()=>load(number+1)))
-    if(nav.length)rows.push(buttons(...nav))
+  function logout(){
+    stop()
+    if(member)request('logout').catch(()=>{})
+    member=null;rooms=[];roomPage=0
+    $('#plazaDialog')?.remove()
   }
   function dataRequest(op,args){
     return request(op,{...args,number:String(member.number)})
   }
-  async function readBox(name,index=0,item=null,comments=0){
-    const ticket=++view
-    mode='letters';box=name;offset=index;entry=null;part=comments;actions={}
-    draw([...head(boxes[box]),'   읽는 중입니다.'],'선택 >>',false)
-    try{
-      const data=await dataRequest(item?'read':'list',{box,page:String(item?part:offset),id:String(item||0)})
-      if(ticket!==view||page!=='plaza'||mode!=='letters')return
-      if(item){entry=data.entry;detail(data)}
-      else if(!data.rows.length&&offset)readBox(box,offset-1)
-      else listing(data)
-    }catch(err){
-      if(ticket!==view||mode!=='letters')return
-      if(err.status===401)return open()
-      draw([...head(boxes[box]),['    '+err.message,'red'],link('    R 목록으로','R',()=>readBox(box,offset))],'Esc 광장 >>',false)
-    }
-  }
-  function listing(data){
-    const board=box==='board',sent=box==='sent'
-    const rows=[...head(boxes[box]+'   '+(offset+1)+' 쪽'),
-      ['  번호   제목                                 '+(board?'글쓴이':sent?'받는이':'보낸이')+'            날짜','stripe']]
-    if(!data.rows.length)rows.push('','    '+(board?'아직 글이 없습니다. 첫 글을 남겨 보세요.':'편지함이 비어 있습니다.'),'')
-    for(const r of data.rows){
-      const mark=r.unread||r.fresh?'★':'  '
-      const suffix=r.comments?' ['+r.comments+']':''
-      const subject=short(r.deleted?'삭제된 글':r.subject,34-width(suffix))+suffix
-      const name=r.deleted?'-':sent?r.destination:r.nick
-      rows.push(link(' '+pad(String(r.id),6)+mark+pad(subject,37)+pad(short(name,16),18)+date(r.created),
-        String(r.id),()=>readBox(box,offset,r.id),r.unread||r.fresh?'yellow':''))
-    }
-    flip(rows,offset,data.more,n=>readBox(box,n))
-    rows.push('',foot)
-    const tools=[link(board?'   W 글쓰기':'   W 편지 쓰기','W',()=>compose(board?'post':'mail'))]
-    if(!board)tools.push(link(sent?'   I 받은 편지함':'   S 보낸 편지함',sent?'I':'S',()=>readBox(sent?'inbox':'sent')))
-    tools.push(link('   R 새로 고침','R',()=>readBox(box,offset)),link('   Esc 광장','ESC',back))
-    rows.push(buttons(...tools))
-    if(!sent)rows.push(['   ★ '+(board?'내 글에 새 댓글이 있습니다.':'읽지 않은 편지입니다.'),'yellow'])
-    draw(rows,'번호 또는 명령 >>',false)
-  }
-  async function removeItem(id,comment=false){
-    const msg=box!=='board'?'내 편지함에서만 삭제합니다.':comment?'댓글을 삭제합니다.':'본문을 삭제합니다. 다른 회원의 댓글은 남습니다.'
-    if(!confirm(msg+' 계속할까요?'))return
-    const ticket=view
-    try{
-      await dataRequest('remove',{id:String(id)})
-      if(ticket===view&&mode==='letters')readBox(box,offset,comment?entry.id:null)
-    }catch(e){if(ticket===view&&mode==='letters')error95(e.message)}
-  }
-  function detail(data){
-    const r=entry,board=box==='board'
-    const rows=[['  '+pad(boxes[box]+'  /  '+r.id+'번',56)+date(r.created),'stripe'],
-      ['  '+(r.deleted?'삭제된 글':r.subject),'yellow'],
-      '  '+(board?'글쓴이  ':box==='sent'?'받는이  ':'보낸이  ')+(r.deleted?'-':box==='sent'?r.destination:r.nick),foot,
-      r.deleted?'  작성자가 삭제한 글입니다.':r.body,'']
-    if(board){
-      rows.push(['  댓글     '+(part+1)+' 쪽','stripe'])
-      if(!data.comments.length)rows.push('  아직 댓글이 없습니다.')
-      for(const c of data.comments){
-        const label='  '+pad(c.nick,26)+date(c.created)
-        rows.push(c.mine?link(label+'   D'+c.id+' 삭제','D'+c.id,()=>removeItem(c.id,true)):[label,'cyan'],c.body,'')
-      }
-      flip(rows,part,data.more,n=>readBox(box,offset,r.id,n))
-    }
-    const tools=[link('   L 목록','L',()=>readBox(box,offset))]
-    if(!r.deleted){
-      if(board)tools.push(link('   R 댓글 쓰기','R',()=>compose('comment')))
-      if(!r.mine)tools.push(link(board?'   E 편지 쓰기':'   R 답장',board?'E':'R',()=>compose('mail',r.nick,board?'':'Re: '+r.subject)))
-      if(!r.mine)tools.push(link('   X 차단·신고','X',()=>safety(r.nick)))
-      if(!board||r.mine)tools.push(link('   D 삭제','D',()=>removeItem(r.id)))
-    }
-    draw([...rows,foot,buttons(...tools)],'명령 >>',false)
-    screen95().scrollTop=0
-  }
-  function compose(kind,to='',title=''){
-    const mail=kind==='mail',reply=kind==='comment'
-    const label=mail?'편지 보내기':reply?'댓글 등록':'글 등록'
-    const dialog=document.createElement('dialog')
-    dialog.id='plazaDialog'
-    dialog.innerHTML='<div>블루넷  /  '+label+'</div><form autocomplete="off">'+
-      (mail?'<label>받는 별명<input name="to" maxlength="12" required></label>':'')+
-      (reply?'':'<label>제목<input name="subject" maxlength="40" required></label>')+
-      '<textarea aria-label="내용" name="body" maxlength="'+(reply?300:2000)+'" required></textarea>'+
-      '<div>'+(mail?'보낸 사람과 받는 사람만 열람할 수 있습니다.':'광장 회원에게 공개됩니다.')+'  Ctrl+Enter 등록</div>'+
-      '<p role="alert"></p><button>'+label+'</button> <button type="button">취소</button></form>'
-    document.body.append(dialog)
-    const form=$('form',dialog),req=crypto.randomUUID(),ticket=view,author=String(member.number)
-    const parent=reply?String(entry.id):'0'
-    if(mail)form.elements.to.value=to
-    if(!reply)form.elements.subject.value=short(title,40)
-    let busy=false
-    function cancel(){
-      if(!busy&&(!form.elements.body.value||confirm('작성 중인 내용을 버릴까요?')))dialog.close()
-    }
-    dialog.onkeydown=e=>{
-      e.stopPropagation()
-      if(!e.isComposing&&(e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();form.requestSubmit()}
-    }
-    dialog.oncancel=e=>{e.preventDefault();cancel()}
-    dialog.onclose=()=>{dialog.remove();$('#cmd')?.focus()}
-    $('button[type=button]',dialog).onclick=cancel
-    form.onsubmit=async e=>{
-      e.preventDefault()
-      if(busy)return
-      busy=true
-      const payload={...Object.fromEntries(new FormData(form)),request:req,kind,id:parent,number:author}
-      for(const control of form.elements)control.disabled=true
-      try{
-        const saved=await request('write',payload)
-        dialog.close()
-        if(ticket!==view||mode!=='letters'){open();return}
-        if(mail)readBox('sent',0,saved.id)
-        else readBox('board',reply?offset:0,reply?entry.id:saved.id)
-      }catch(err){
-        busy=false
-        for(const control of form.elements)control.disabled=false
-        $('[role=alert]',dialog).textContent=err.message
-      }
-    }
-    dialog.showModal()
-    if(to)(title?form.elements.body:form.elements.subject).focus()
-  }
-  let bulletin='',muted=false
   function safety(nick='',action='block'){
     if($('#plazaDialog'))return
     const dialog=document.createElement('dialog')
@@ -306,10 +133,10 @@ const plaza95=(()=>{
       status.textContent=''
       reason.hidden=sel.value!=='report'
       reason.required=!reason.hidden
-      $('#policy',dialog).textContent=reason.hidden?'차단하면 서로의 대화가 보이지 않고 새 편지를 주고받을 수 없습니다. 상대의 게시글과 댓글도 내게 숨겨집니다.':'신고자와 대상의 번호, 작성한 내용만 운영자에게 전송됩니다. 대화는 자동 첨부되지 않습니다. 신고는 30일간 보관합니다.'
+      $('#policy',dialog).textContent=reason.hidden?'차단하면 현재 접속 중인 두 사람의 대화가 서로에게 보이지 않습니다.':'신고자와 대상의 번호, 작성한 내용만 운영자에게 전송됩니다. 대화는 자동 첨부되지 않습니다. 신고는 30일간 보관합니다.'
     }
     sel.onchange()
-    const list=data=>{$('#blockList',dialog).textContent='차단한 회원  '+(data.blocks.join(', ')||'없음')}
+    const list=data=>{$('#blockList',dialog).textContent='차단한 손님  '+(data.blocks.join(', ')||'없음')}
     const button=$('button',dialog)
     button.disabled=true
     dataRequest('safety',{action:'list'}).then(list).catch(e=>status.textContent=e.message).finally(()=>button.disabled=false)
@@ -332,24 +159,21 @@ const plaza95=(()=>{
     dialog.showModal()
   }
   function lobby(){
-    show([['    회원 접속 중    /    '+member.nick+' 님','yellow'],
-      '    통신번호  '+String(member.number).padStart(6,'0'),
+    show([['    '+member.nick+' 님, 어서 오세요.','yellow'],
       ...(bulletin?[['    공지  '+bulletin,'yellow']]:[]),
-      ...(muted?[['    현재 글쓰기와 대화가 제한되어 있습니다.','red']]:[]),
-      [channel?'    열린 광장  '+people.length+'명 접속     사랑방  '+count()+'명 대화 중':'    접속자 확인 중…','stripe'],'',
-      ['    R  공개 대화방      방 만들기 · 목록 · 바로 입장','yellow','R'],
-      ['    C  사랑방 입장      회원 공개 대화','cyan','C'],
-      ['    W  광장 접속자      대화 중인 회원 확인','cyan','W'],'',
-      ['    B  자유게시판       새 댓글 '+inboxCounts.replies+'개','cyan','B'],
-      ['    E  전자우편         새 편지 '+inboxCounts.mail+'통',inboxCounts.mail?'yellow':'cyan','E'],'',
-      ['    X  회원 차단 · 신고','cyan','X'],
-      ['    1  이 브라우저 로그아웃','cyan','1'],
-      ['    2  모든 기기 로그아웃','cyan','2'],'',
-      '    로그아웃하기 전에 로그인 코드를 보관하세요.'],{'1':'logout','2':'all'})
+      [channel?'    현재 접속 '+people.length+'명     대화방 '+rooms.length+'개':'    접속자 확인 중…','stripe'],'',
+      ['    C  사랑방           '+count()+'명 대화 중','yellow','C'],
+      ['    R  공개 대화방      목록 · 바로 입장','cyan','R'],
+      ['    A  새 대화방 만들기','cyan','A'],
+      ['    W  접속자 명단','cyan','W'],'',
+      ['    X  차단 · 신고','cyan','X'],
+      ['    BYE  접속 종료','cyan','BYE'],'',
+      ['    ※ 공개 대화입니다. 실명이나 연락처를 쓰지 마세요.','yellow'],
+      '    접속을 종료하면 다른 사람도 같은 별명을 쓸 수 있습니다.'])
   }
   function roster(){
     show([['    접속자 명단    '+people.length+'명 접속   /   '+count()+'명 대화 중','yellow'],
-      ['    통신번호    별명                         위치','stripe'],
+      ['    접속번호    별명                         위치','stripe'],
       ...people.map(p=>'    '+String(p.number).padStart(6,'0')+'      '+pad(p.nick+(p.number===member.number?' (나)':''),29)+(p.chat?rooms.filter(r=>p.rooms?.includes(r.id)).map(r=>r.title).join(', ')||'사랑방':'광장')),
       '',['    C  사랑방 입장       ESC  광장으로','cyan','C']])
   }
@@ -365,12 +189,11 @@ const plaza95=(()=>{
     const roomChange=JSON.stringify(rooms)!==JSON.stringify(data.rooms)
     rooms=data.rooms||[]
     const changed=JSON.stringify(people)!==JSON.stringify(data.people)
-    const notified=bulletin!==data.notice||muted!==data.muted||data.counts.mail!==inboxCounts.mail||data.counts.replies!==inboxCounts.replies
+    const notified=bulletin!==data.notice||muted!==data.muted
     bulletin=data.notice;muted=data.muted
-    inboxCounts=data.counts
     people=data.people
     if(mode==='rooms'&&roomChange)directory()
-    if(mode==='lobby'&&(changed||notified))lobby()
+    if(mode==='lobby'&&(changed||notified||roomChange))lobby()
     if(mode==='list'&&changed)roster()
     if(mode!=='chat')return
     for(const e of data.events){
@@ -382,9 +205,9 @@ const plaza95=(()=>{
   }
   function lost(err){
     stop()
-    if(err.status===401)return open()
-    show([['    '+err.message,'red'],'    대화 전송 여부를 확인할 수 없습니다.',
-      ['    R  광장 다시 연결','cyan','R']],{R:'me'})
+    member=null
+    line='login'
+    loginScreen(err.message)
   }
   async function connect(next,selection={},note=''){
     stop()
@@ -454,98 +277,42 @@ const plaza95=(()=>{
     notice(mode==='chat'?'/누구  /w 별명 내용  /차단 별명  /해제 별명  /신고 별명  /나가기':'광장 메뉴의 약호를 입력하거나 마우스로 선택하세요.')
   }
   function back(){
-    if(mode==='createRoom'){directory();return true}
-    if(mode==='letters'){
-      if(entry)readBox(box,offset)
-      else{++view;actions={};mode='lobby';lobby()}
-      return true
-    }
-    if(mode==='chat'){leaveRoom();return true}
-    if(mode==='rooms'){roomNote='';mode='lobby';lobby();return true}
-    if(mode==='list'){mode='lobby';lobby();return true}
-    stop()
-    return false
+    if(mode==='createRoom'){directory();return}
+    if(mode==='chat'){leaveRoom();return}
+    if(mode==='rooms'||mode==='list'){roomNote='';mode='lobby';lobby();return}
+    hangup()
   }
-  function menu(){
-    if(member){
-      connect(startRooms?'rooms':'lobby');startRooms=false
-    }else{
-      show([['    블루넷 시험 개통    /    회원 안내','yellow'],'',
-        ['    1  신규 가입       '+(openSignup?'별명만 입력하세요':'일회용 가입권 필요'),'cyan','1'],
-        ['    2  회원 로그인     별명과 로그인 코드','cyan','2'],
-        ['    3  계정 복구       별명과 복구 코드','cyan','3'],'',
-        ['    ※ 실명·연락처 등 개인정보를 입력하지 마세요.','yellow'],
-        '    기존 모의 통신의 편지와 개인 파일은 가져오지 않습니다.',
-        website95?'    로그인은 이 화면에서 최대 8시간 유지됩니다. 새로고침하면 다시 로그인하세요.':'    로그인은 30일간 유지됩니다. 공용 PC에서는 로그아웃하세요.'],
-        {'1':'join','2':'login','3':'recover'})
-    }
-  }
-  async function open(op='me',directoryFirst=false){
-    startRooms=directoryFirst
-    stop(op==='logout'||op==='all')
-    const ticket=++serial
-    page='plaza'
-    if(!enabled){
-      return show([['    회원 서비스는 현재 운영자 PC에서 시험 중입니다.','yellow'],'',
-        '    일반 개통 전에는 가입권이나 로그인 코드를 입력하지 마세요.','',
-        ['    L  초대받은 친구 대화실로 이동','cyan','GO LIVE']])
-    }
-    show(['    회원 서버에 연결 중입니다.'])
+  async function enter(nick){
+    if(joining)return
+    joining=true
+    const ticket=epoch
     try{
-      const reply=await request(op)
-      if(ticket!==serial||page!=='plaza')return
-      openSignup=reply.openSignup===true
+      const reply=await request('guest',{nick})
+      if(ticket!==epoch||line!=='login'){await request('logout');return}
       member=reply.member
-      menu()
-    }catch(e){
-      if(ticket===serial&&page==='plaza')show([['    '+e.message,'red'],['    R  다시 연결','cyan','R']],{R:'me'})
-    }
-  }
-  async function form(op){
-    if(!website95)return identity95(op,request,m=>{member=m;menu()},()=>$('#cmd')?.focus())
-    try{
-      const reply=await website95.identify(op)
-      if(reply.member&&page==='plaza'){member=reply.member;menu()}
-    }catch(e){if(page==='plaza')error95(e.message)}
+      profile={...blank('GUEST'),files:profile.files,clock:liveClock}
+      line='on';stage='온라인';status95()
+      connect('lobby')
+    }catch(e){if(ticket===epoch&&line==='login')loginScreen(e.message)}
+    finally{joining=false}
   }
   function command(key,raw){
-    if(mode==='createRoom'){
-      if(raw.trim())connect('chat',{title:raw.trim()})
-      else directory()
-      return true
-    }
-    if(mode==='chat'){
-      if(key==='BYE')hangup()
-      else chatCommand(raw)
-      return true
-    }
-    if(key==='X'&&['lobby','list','letters'].includes(mode)){
-      safety(entry&&!entry.mine?entry.nick:'')
-      return true
-    }
-    if(mode==='letters'){
-      if(Object.hasOwn(actions,key)){actions[key]();return true}
-      if(key==='P'){back();return true}
-      if(!['M','BYE','GO PLAZA','GO LIVE','종료','처음','이전'].includes(key)){
-        error95('화면에 표시된 번호나 명령을 선택하세요.')
-        return true
-      }
-      return false
-    }
-    if(mode==='rooms')return chooseRoom(key,raw)
-    if(mode==='lobby'||mode==='list'){
-      if(key==='R'){roomPage=0;roomNote='';directory();return true}
-      if(key==='B'||key==='E'){readBox(key==='B'?'board':'inbox');return true}
-      if(key==='C'){connect('chat');return true}
-      if(key==='W'||key==='WHO'){mode='list';roster();return true}
-      if(key==='P'&&mode==='list'){back();return true}
-    }
-    const op=Object.hasOwn(options,key)&&options[key]
-    if(!op)return false
-    if(['join','login','recover'].includes(op))form(op)
-    else if(op==='me'||confirm('로그인 코드를 보관했나요? '+(op==='all'?'모든 기기에서 ':'')+'로그아웃합니다.'))open(op)
-    return true
+    if(key==='BYE'||key==='종료')return hangup()
+    if(mode==='chat')return chatCommand(raw)
+    if(mode==='createRoom')return raw.trim()?connect('chat',{title:raw.trim()}):directory()
+    if(key==='X')return safety()
+    if(key==='C')return connect('chat')
+    if(key==='R'){roomPage=0;roomNote='';return directory()}
+    if(key==='W'||key==='WHO'){mode='list';return roster()}
+    if(key==='HELP'||key==='H')return help()
+    if(mode==='rooms'||key==='A'||raw.startsWith('/개설'))return chooseRoom(key,raw)
+    if(key==='M'||key==='GO PLAZA'){mode='lobby';return lobby()}
+    error95('C 사랑방   R 대화방   A 방 만들기   W 접속자   BYE 종료')
   }
-  window.addEventListener('pagehide',()=>{stop();$('#plazaDialog')?.remove()})
-  return {open,command,enabled,stop,back,help}
+  window.addEventListener('pagehide',logout)
+  function listRooms(){
+    if(mode==='chat')connect('rooms')
+    else if(member)directory()
+  }
+  return {enter,logout,back,command,help,directory:listRooms}
 })()

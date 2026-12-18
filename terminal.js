@@ -110,20 +110,17 @@ function commandKey(e){
     if(line==='dial')return
     const value=input.value.trim()||choices[selected]?.key||''
     input.value='';cursor()
-    if(value&&!['compose','room','newid','live','plaza'].includes(page))history95.push(value)
+    if(value&&line==='off')history95.push(value)
     histPos=history95.length;submit(value)
   }else if(['Escape',' '].includes(e.key)&&finishPrint&&!input.value){
     e.preventDefault();skipPrint()
   }else if(e.key==='Escape'){
     e.preventDefault()
     if(line==='dial')hangup()
-    else if(page==='compose'){cacheDraft();go(draft.back)}
-    else if(page==='transfer')cancelTransfer()
     else back()
   }else if(['PageUp','PageDown'].includes(e.key)){
     e.preventDefault();skipPrint()
-    if(['board','digest','feature'].includes(page))submit(e.key==='PageDown'?'N':'B')
-    else out.scrollTop+=(e.key==='PageDown'?1:-1)*352
+    out.scrollTop+=(e.key==='PageDown'?1:-1)*352
   }else if(['ArrowDown','ArrowUp'].includes(e.key)){
     e.preventDefault();skipPrint()
     const dir=e.key==='ArrowDown'?1:-1
@@ -149,15 +146,11 @@ function commate(){
   b.innerHTML='<div class="menus"></div><div class="bar"></div><div class="ttyFrame"><div class="tty"><pre id="screen"></pre><div id="prompt"><span class="yellow"></span><input id="cmd" aria-label="명령어" maxlength="500" autocomplete="off" spellcheck="false"><i id="cursor"></i></div></div></div><div class="status"></div>'
   const input=$('#cmd')
   input.onkeydown=commandKey
-  input.addEventListener('paste',e=>{
-    const raw=e.clipboardData.getData('text')
-    if(line==='on'&&page==='main'&&online95.acceptLink(raw)){e.preventDefault();online95.open()}
-  })
   input.addEventListener('compositionstart',()=>{composing=true;cursor()})
   input.addEventListener('compositionend',()=>{composing=false;cursor()})
   input.oninput=()=>{
     $('#lang').textContent=/[ㄱ-힣]/.test(input.value.slice(-1))?'한':'영'
-    if(page==='compose')cacheDraft()
+
     cursor()
   }
   input.onkeyup=input.onfocus=input.onblur=input.onclick=cursor
@@ -169,11 +162,11 @@ function commate(){
     try{await navigator.clipboard.writeText(value);notice('화면 글자를 복사했습니다.')}
     catch{getSelection().selectAllChildren(screen95());notice('Ctrl+C를 누르세요.')}
   }
-  const transfer=()=>page==='plaza'?notice('광장을 나간 뒤 파일 전송을 선택하세요.'):line==='on'&&!['compose','live'].includes(page)?submit('GO DATA'):notice('BlueNet에 먼저 로그인하십시오.')
-  const help=()=>page==='plaza'?plaza95.help():line==='on'&&!['compose','live'].includes(page)?submit('HELP'):notice('F2 전화번호부  /  D 전화걸기  /  ESC 취소')
-  const tools=[['전화걸기',dial,'dial'],['연결 종료',hangup,'stop'],['전화번호부',phonebook,'phone'],['파일 전송',transfer,'data'],['화면 저장',capture,'save'],['화면 지우기',reset,'clear'],['환경설정',settings,'settings'],['도움말',help,'help']]
+  const rooms=()=>line==='on'?plaza95.directory():notice('먼저 전화 연결 후 별명을 입력하세요.')
+  const help=()=>line==='on'?plaza95.help():notice('D 전화걸기  /  별명 입력  /  ESC 종료')
+  const tools=[['전화걸기',dial,'dial'],['연결 종료',hangup,'stop'],['전화번호부',phonebook,'phone'],['공개 대화방',rooms,'data'],['화면 저장',capture,'save'],['화면 지우기',reset,'clear'],['환경설정',settings,'settings'],['도움말',help,'help']]
   const groups=[[tools[4],['끝내기',()=>closeWindow(b.parentElement)]],tools.slice(0,2),[tools[2]],[tools[3]],[tools[5],['복사',copyText],['전체 선택',()=>getSelection().selectAllChildren(screen95())]],[tools[6]],[tools[7]]]
-  const tabs=['파일(F)','통신(C)','전화번호부(D)','전송(T)','편집(E)','환경설정(O)','도움말(H)']
+  const tabs=['파일(F)','통신(C)','전화번호부(D)','대화방(T)','편집(E)','환경설정(O)','도움말(H)']
   const triggers=tabs.map((label,i)=>{
     const el=button(label,()=>openTab(i),$('.menus',b))
     el.setAttribute('aria-keyshortcuts','Alt+'+label.at(-2))
@@ -228,13 +221,13 @@ function idle(reason=''){
     row('O   환경설정','H   도움말','O','H'),'',
     ['  '+'='.repeat(76),'cyan'],
     center('D를 입력하고 Enter를 누르거나 전화걸기를 선택하세요.'),
-    [center('가상 회선   /   실제 친구와 대화하려면 접속 후 GO LIVE'),'cyan'],'',
+    [center('블루넷 공개 광장   /   전화 연결 후 별명만 입력하세요.'),'cyan'],'',
     [center(reason),'red']],'명령 >>',false)
 }
 function phonebook(){
   const b=win('phone',520,404,'전화번호부  -  ComMate')
-  const services=['BlueNet','StarLink BBS','Campus BBS','GameLine','개인 사설 BBS',...profile.extra]
-  b.innerHTML='<div class="pad"><select size="5" id="phoneList" aria-label="서비스 목록"></select><fieldset><legend>전화 접속 설정</legend><div class="grid"><label>서비스 <input id="svc" maxlength="24"></label><label>가상 번호 <input id="number" maxlength="8"></label><label>통신 속도 <select id="rateChoice"></select></label><label>포트 <select id="comPort"><option>COM1</option><option>COM2</option></select></label><label>초기화 <input id="init" maxlength="18"></label><label>재다이얼 <input type="number" min="0" max="3" id="retries"></label><label><input type="checkbox" id="auto"> 자동 로그인</label></div></fieldset><div class="small">가상 번호 014로 시작하는 5~8자리만 사용합니다.</div><div class="row right" style="margin-top:9px"><button id="call">전화걸기</button><button id="edit">수정</button><button id="add">추가</button><button id="cancel">취소</button></div></div>'
+  const services=['BlueNet']
+  b.innerHTML='<div class="pad"><select size="5" id="phoneList" aria-label="서비스 목록"></select><fieldset><legend>전화 접속 설정</legend><div class="grid"><label>서비스 <input id="svc" maxlength="24"></label><label>가상 번호 <input id="number" maxlength="8"></label><label>통신 속도 <select id="rateChoice"></select></label><label>포트 <select id="comPort"><option>COM1</option><option>COM2</option></select></label><label>초기화 <input id="init" maxlength="18"></label><label>재다이얼 <input type="number" min="0" max="3" id="retries"></label></div></fieldset><div class="small">가상 번호 014로 시작하는 5~8자리만 사용합니다.</div><div class="row right" style="margin-top:9px"><button id="call">전화걸기</button><button id="edit">수정</button><button id="cancel">취소</button></div></div>'
   const list=$('#phoneList'),field=$('#svc')
   for(const r of [2400,9600,14400,28800])$('#rateChoice').add(new Option(r+' bps',r))
   services.forEach((title,i)=>list.add(new Option(pad(' '+(i+1)+'. '+title,30)+(i?'준비 중':opt.number+'    PC통신'))))
@@ -245,25 +238,17 @@ function phonebook(){
   list.selectedIndex=0;list.onchange()
   $('#rateChoice').value=opt.rate;$('#comPort').value=opt.port
   for(const k of ['init','number','retries'])$('#'+k).value=opt[k]
-  $('#auto').checked=opt.auto
+
   function apply(){
     if(list.selectedIndex!==0||line!=='off'){notice('회선 상태를 확인하십시오.');return false}
     if(!/^014\d{2,5}$/.test($('#number').value)||!/^AT[A-Z0-9&+ ]{0,16}$/i.test($('#init').value)){
       notice('가상 번호 및 AT 초기화 명령을 확인하십시오.');return false
     }
-    Object.assign(opt,{number:$('#number').value,init:$('#init').value.toUpperCase(),port:$('#comPort').value,rate:+$('#rateChoice').value,auto:$('#auto').checked,retries:Math.min(3,Math.max(0,Math.floor(+$('#retries').value)))})
+    Object.assign(opt,{number:$('#number').value,init:$('#init').value.toUpperCase(),port:$('#comPort').value,rate:+$('#rateChoice').value,retries:Math.min(3,Math.max(0,Math.floor(+$('#retries').value)))})
     prefs();closeWindow(b.parentElement);status95();return true
   }
   $('#call').onclick=()=>{if(apply()){commate();dial()}}
   $('#edit').onclick=apply
-  $('#add').onclick=()=>{
-    if(field.readOnly){
-      list.selectedIndex=-1;field.readOnly=false;field.value='';field.focus()
-      $('#call').disabled=$('#edit').disabled=true;$('#add').textContent='등록'
-    }else if(field.value.trim()){
-      profile.extra.push(field.value.trim());save();phonebook()
-    }
-  }
   $('#cancel').onclick=()=>closeWindow(b.parentElement)
   list.ondblclick=()=>$('#call').click()
   list.onkeydown=e=>{if(e.key==='Enter')$('#call').click()}
@@ -305,19 +290,18 @@ function connect(){
   later(580,async()=>{
     await ready
     if(line!=='login')return
-    if(opt.auto&&stored)signIn(stored.id)
-    else loginScreen()
+    loginScreen()
   })
 }
 function hangup(){
-  if(page==='plaza')plaza95.stop()
+  if(page==='plaza')plaza95.logout()
   if(line==='off')return
   $('#notice')?.remove()
-  if(page==='compose')cacheDraft()
+
   clearTimers();Sound.stop();retry=0
   if(profile.id){
     profile.last=stamp();save()
-    resetSession()
+
     for(const key of ['pc','note','phone','settings'])if(wins.has(key))closeWindow(wins.get(key))
   }
   line='off';session=0;profile=blank('');history95=[];histPos=0;composing=false
@@ -351,13 +335,13 @@ setInterval(()=>{
       const date=stamp().slice(0,8)
       if(profile.usage.at(-1)?.date!==date)profile.usage.push({date,sec:0})
       profile.usage.at(-1).sec++
-      tickWorld()
+
       if(session%15===0)save()
     }
   }
   status95()
 },1000)
-window.addEventListener('pagehide',()=>{if(page==='compose')cacheDraft();save();Sound.stop()})
+window.addEventListener('pagehide',()=>{save();Sound.stop()})
 document.addEventListener('keydown',e=>{
   if(topWin?.key!=='com'||e.isComposing||!$('#vga').hidden)return
   if(topWin.body.levelMenu?.(e)){e.preventDefault();return}

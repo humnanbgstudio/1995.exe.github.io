@@ -173,7 +173,7 @@ function openApp(key){
   if(key==='calc')return calculator()
   if(key==='info'){
     const b=win(key,405,255)
-    b.innerHTML='<div class="pad"><h3>Velo 95　 /　1995.exe</h3>BlueLine Communications<hr>Pentium 90 MHz　　16 MB RAM<br>850 MB HDD　　　V.34 Modem<p>1995년 12월 16일 · 블루넷 송년호</p>표시된 컴퓨터 사양과 요금은 가상입니다.</div>'
+    b.innerHTML='<div class="pad"><h3>Velo 95　 /　1995.exe</h3>BlueLine Communications<hr>Pentium 90 MHz　　16 MB RAM<br>850 MB HDD　　　V.34 Modem<p>1995년 12월 16일 · 블루넷 공개 광장</p>표시된 컴퓨터 사양과 요금은 가상입니다.</div>'
     return
   }
   const b=win(key,464,340)
@@ -206,7 +206,7 @@ function openApp(key){
     const downloads=(profile.id?profile:stored||profile).files
     disk.append(document.createElement('hr'),'C:\\COMMATE\\DOWNLOAD'+(profile.id==='GUEST'?'  (손님 임시)':''),document.createElement('hr'))
     downloads.forEach(f=>button(f.name+'   '+f.size+' B',()=>note(f),disk))
-    disk.append(document.createElement('hr'),'D:  블루넷 12월 부록  [읽기 전용]',document.createElement('hr'))
+    disk.append(document.createElement('hr'),'D:  블루넷 공개 광장  [읽기 전용]',document.createElement('hr'))
     for(const [name,label,text] of edition95.deskFiles)button(name+'   '+label,()=>note({name,text}),disk)
   }
   $('.small',b).textContent=files.length+'개 파일    '+(db&&!failed?'작업 디스크':'임시 저장')
@@ -268,7 +268,7 @@ function settings(){
   <fieldset><legend>저장 자료 관리</legend><p id="storeInfo"></p>
   <div class="row"><button id="backup">백업</button><button id="import">불러오기</button><button id="wipe">전체 삭제</button><input type="file" hidden accept=".json"></div>
   <p class="small">백업 대상은 개인 ID와 작업 디스크입니다. 전체 삭제 시 게임 기록도 지워집니다.</p></fieldset><div class="row right"><button id="done">확인</button></div></div>`
-  $('#storeInfo',b).textContent=failed||!db?'저장소 사용 불가':stored?'개인 ID   '+stored.id:'등록된 개인 ID 없음'
+  $('#storeInfo',b).textContent=failed||!db?'저장소 사용 불가':stored?'개인 ID   '+stored.id:'광장 별명은 저장되지 않습니다.'
   for(const el of $$('input[type=checkbox]',b)){
     el.checked=opt[el.id]
     el.onchange=()=>{
