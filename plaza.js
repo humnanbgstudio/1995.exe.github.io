@@ -102,6 +102,7 @@ const plaza95=(()=>{
   let bulletin='',muted=false
   const release=id=>request('leave',{channel:id}).catch(()=>{})
   function stop(){
+    boards.cancel()
     ++epoch
     clearTimeout(timer)
     if(channel)release(channel)
@@ -158,6 +159,7 @@ const plaza95=(()=>{
     }
     dialog.showModal()
   }
+  const boards=publicBoards95(dataRequest,()=>{boards.cancel();mode='lobby';lobby()})
   function lobby(){
     show([['    '+member.nick+' 님, 어서 오세요.','yellow'],
       ...(bulletin?[['    공지  '+bulletin,'yellow']]:[]),
@@ -165,6 +167,7 @@ const plaza95=(()=>{
       ['    C  사랑방           '+count()+'명 대화 중','yellow','C'],
       ['    R  공개 대화방      목록 · 바로 입장','cyan','R'],
       ['    A  새 대화방 만들기','cyan','A'],
+      ['    B  게시판           자유 · 유머 · 동호회','yellow','B'],
       ['    W  접속자 명단','cyan','W'],'',
       ['    X  차단 · 신고','cyan','X'],
       ['    BYE  접속 종료','cyan','BYE'],'',
@@ -277,6 +280,7 @@ const plaza95=(()=>{
     notice(mode==='chat'?'/누구  /w 별명 내용  /차단 별명  /해제 별명  /신고 별명  /나가기':'광장 메뉴의 약호를 입력하거나 마우스로 선택하세요.')
   }
   function back(){
+    if(mode==='boards')return boards.back()
     if(mode==='createRoom'){directory();return}
     if(mode==='chat'){leaveRoom();return}
     if(mode==='rooms'||mode==='list'){roomNote='';mode='lobby';lobby();return}
@@ -300,6 +304,11 @@ const plaza95=(()=>{
     if(key==='BYE'||key==='종료')return hangup()
     if(mode==='chat')return chatCommand(raw)
     if(mode==='createRoom')return raw.trim()?connect('chat',{title:raw.trim()}):directory()
+    if(mode==='boards')return boards.command(key,raw)
+    if(['B','게시판','GO BOARD','GO FREE','GO HUMOR'].includes(key)){
+      mode='boards'
+      return boards.index(key==='GO FREE'?1:key==='GO HUMOR'?2:0)
+    }
     if(key==='X')return safety()
     if(key==='C')return connect('chat')
     if(key==='R'){roomPage=0;roomNote='';return directory()}
@@ -307,10 +316,11 @@ const plaza95=(()=>{
     if(key==='HELP'||key==='H')return help()
     if(mode==='rooms'||key==='A'||raw.startsWith('/개설'))return chooseRoom(key,raw)
     if(key==='M'||key==='GO PLAZA'){mode='lobby';return lobby()}
-    error95('C 사랑방   R 대화방   A 방 만들기   W 접속자   BYE 종료')
+    error95('C 사랑방   R 대화방   A 방 만들기   B 게시판   W 접속자   BYE 종료')
   }
   window.addEventListener('pagehide',logout)
   function listRooms(){
+    if(mode==='boards')boards.cancel()
     if(mode==='chat')connect('rooms')
     else if(member)directory()
   }

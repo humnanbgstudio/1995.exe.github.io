@@ -169,3 +169,11 @@ aside button canvas{vertical-align:middle;margin-right:3px}
 #plazaDialog [role=alert]{color:#faa}
 #plazaDialog textarea{display:block;width:100%;height:min(28vh,200px);background:#000054;color:white;font:18px/1.35 Dot,monospace;padding:8px;resize:vertical;margin:10px 0;user-select:text}
 #plazaDialog form>div{font-size:16px;color:#5ff}
+#post95{box-sizing:border-box;width:min(570px,94vw);max-height:90vh;padding:14px;border:4px double #5ff;background:navy;color:white;font:17px/1.4 Dot,monospace;box-shadow:8px 8px #0009}
+#post95::backdrop{background:#0008}
+#post95 form>div{text-align:center;background:teal;padding:3px}
+#post95 label{display:flex;gap:10px;color:#5ff;margin:12px 0}
+#post95 input,#post95 textarea{font:inherit;padding:4px;min-width:0;flex:1;background:#000054;color:#fff;border:1px solid #5ff;user-select:text}
+#post95 textarea{resize:vertical;max-height:35vh}
+#post95 p{color:#ff5}
+#post95 [role=alert]{display:block;color:#faa}
