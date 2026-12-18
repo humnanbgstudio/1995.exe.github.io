@@ -67,7 +67,7 @@ const website95=(()=>{
 })()
 const plaza95=(()=>{
   const enabled=!!website95||location.hostname==='127.0.0.1'&&!!document.querySelector('meta[name="blue95-pilot"]')
-  let serial=0,member,options={}
+  let serial=0,member,options={},openSignup=false
   function show(rows,actions={}){
     options=actions
     draw([...head('열린 광장     GO PLAZA'),...rows,'',foot,
@@ -411,10 +411,10 @@ const plaza95=(()=>{
       connect('lobby')
     }else{
       show([['    블루넷 시험 개통    /    회원 안내','yellow'],'',
-        ['    1  신규 가입       일회용 가입권 필요','cyan','1'],
+        ['    1  신규 가입       '+(openSignup?'별명만 입력하세요':'일회용 가입권 필요'),'cyan','1'],
         ['    2  회원 로그인     별명과 로그인 코드','cyan','2'],
         ['    3  계정 복구       별명과 복구 코드','cyan','3'],'',
-        '    광장 회원은 개인 통신 ID와 별도로 관리됩니다.',
+        ['    ※ 실명·연락처 등 개인정보를 입력하지 마세요.','yellow'],
         '    기존 모의 통신의 편지와 개인 파일은 가져오지 않습니다.',
         website95?'    로그인은 이 화면에서 최대 8시간 유지됩니다. 새로고침하면 다시 로그인하세요.':'    로그인은 30일간 유지됩니다. 공용 PC에서는 로그아웃하세요.'],
         {'1':'join','2':'login','3':'recover'})
@@ -433,6 +433,7 @@ const plaza95=(()=>{
     try{
       const reply=await request(op)
       if(ticket!==serial||page!=='plaza')return
+      openSignup=reply.openSignup===true
       member=reply.member
       menu()
     }catch(e){

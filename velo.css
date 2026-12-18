@@ -176,6 +176,8 @@ aside button canvas{vertical-align:middle;margin-right:3px}
 #plazaDialog input{flex:1 0 75%;min-width:0;font-size:17px;padding:4px}
 #plazaDialog input:read-only{user-select:text}
 #plazaDialog p{color:#ff5}
+#plazaDialog #privacy95{border:2px solid #ff5;padding:8px;margin:10px 0;color:white;background:#000054}
+#privacy95 strong{color:#ff5}
 #plazaDialog [role=alert]{color:#faa}
 #plazaDialog textarea{display:block;width:100%;height:min(28vh,200px);background:#000054;color:white;font:18px/1.35 Dot,monospace;padding:8px;resize:vertical;margin:10px 0;user-select:text}
 #plazaDialog form>div{font-size:16px;color:#5ff}

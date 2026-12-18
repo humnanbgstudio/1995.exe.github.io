@@ -2,14 +2,18 @@ function identity95(op,request,onMember,onClose){
     const $=(selector,root=document)=>root.querySelector(selector)
     const dialog=document.createElement('dialog')
     dialog.id='plazaDialog'
+    const joining=op==='join'
+    const openSignup=joining&&document.body.dataset.signup==='open'
     const [title,key,help]={
       join:['신규 가입','가입권','한글·영문·숫자·밑줄 1~12자. 별명과 통신번호가 저장됩니다.'],
       login:['회원 로그인','로그인 코드','가입할 때 보관한 로그인 코드를 입력하세요.'],
       recover:['계정 복구','복구 코드','기존 코드와 모든 기기의 접속이 해제되고 새 코드가 발급됩니다.']
     }[op]
     dialog.innerHTML='<div>블루넷  /  '+title+'</div><p>'+help+'</p>'+
-      '<form autocomplete="off"><label>별명<input required maxlength="12" name="nick" spellcheck="false"></label>'+
-      '<label>'+key+'<input name="key" required type="password" autocomplete="off" maxlength="64"></label>'+
+      (joining?'<p id="privacy95"><strong>※ 개인정보를 입력하지 마세요!</strong><br>별명은 다른 회원에게 보입니다. 실명·전화번호·생년월일·이메일·주소는 쓰지 마세요.</p>':'')+
+      '<form autocomplete="off"><label>별명<input required maxlength="12" name="nick" spellcheck="false"'+
+      (joining?' aria-describedby="privacy95" placeholder="예) 파란달, 소나기95"':'')+'></label>'+
+      (openSignup?'':'<label>'+key+'<input name="key" required type="password" autocomplete="off" maxlength="64"></label>')+
       '<p role="alert"></p><button>'+title+'</button> <button type="button">취소</button></form>'
     document.body.append(dialog)
     let busy=false
