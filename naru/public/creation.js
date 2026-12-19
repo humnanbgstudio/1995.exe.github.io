@@ -1,6 +1,8 @@
 const nickname=document.querySelector('#nickname')
-const draft={body:0,hair:0,face:0,skin:0,ink:0,cloth:0}
+const draft={gender:0,body:0,hair:0,face:0,skin:0,ink:0,cloth:0}
+const femaleHair=['긴 머리','댕기머리','올림머리']
 const options=[
+ ['gender','성별',['남성','여성']],
  ['body','옷깃',['솔빛','연지']],['hair','댕기',['기본','금빛','묶음','홍색','옥색','미색']],
  ['face','얼굴',['온화','예리','당당','굳셈','장난','차분']],
  ['skin','피부색',['살구','햇살','황토','밤빛']],['ink','머리색',['먹빛','밤색','남빛','적갈','은빛']],
@@ -9,8 +11,10 @@ let editRow=0
 function changeOption(i,delta){
  if(submitting)return
  editRow=i
- const [key,,list]=options[i]
+ const [key,,choices]=options[i]
+ const list=key==='hair'&&draft.gender?femaleHair:choices
  draft[key]=(draft[key]+delta+list.length)%list.length
+ if(key==='gender'&&draft.gender)draft.hair%=3
 }
 function creator(){
  box(0,0,640,480,'#140e2160')
@@ -24,14 +28,15 @@ function creator(){
   traveler.draw(0,0,j,{weapon:1},[0,2,draft.hair,draft]);c.restore()
  }
  options.forEach(([key,label,list],i)=>{
-  const y=117+35*i
-  bevel(288,y,265,30,i===editRow?'#804138':'#271c2b','#ad7557',D)
+  const y=116+31*i
+  if(key==='hair'&&draft.gender){list=femaleHair;label='머리 모양'}
+  bevel(288,y,265,27,i===editRow?'#804138':'#271c2b','#ad7557',D)
   txt(299,y+20,label,P,13)
   txt(453,y+20,list[draft[key]],G,14,true)
   for(const d of [-1,1]){
    const x=453+d*77
    txt(x,y+20,d===1?'▶':'◀',G,12,true)
-   button(x-20,y,40,30,()=>changeOption(i,d))
+   button(x-20,y,40,27,()=>changeOption(i,d))
   }
  })
  bevel(122,336,153,26,'#f2e2b9',D,G);txt(128,354,nickname.value||'별명',B,13)
@@ -40,5 +45,5 @@ function creator(){
  bevel(210,369,220,31,'#913838','#ffdf94',D)
  txt(320,390,'확정하고 입장  ↵',P,16,true)
  button(210,369,220,31,enterGame)
- txt(320,417,lookMessage||'확정 후 외형은 유지됩니다. 빈 이름은 자동으로 정해집니다.',P,12,true)
+ txt(320,417,lookMessage||'확정 후 외형은 변경할 수 없습니다. 빈 이름은 자동으로 정해집니다.',P,12,true)
 }

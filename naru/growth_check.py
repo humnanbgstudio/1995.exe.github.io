@@ -55,10 +55,12 @@ print('PASS legacy save, single quest payment, auto loot, gear persistence and u
 p.update(last=1000,z=1,x=12,y=8)
 w.tick(1001)
 assert not m['hp']
+assert m['next']==1045
 w.tick(1011)
-assert m['hp']==m['maxhp']
+assert not m['hp']
 p.update(last=1011,z=1,x=14,y=8)
 dog=w.mobs[3];boar=w.mobs[6]
+dog.update(w.spawn(3))
 dog.update(x=13,y=8,next=0)
 boar.update(x=15,y=8,next=0)
 w.tick(1012)
@@ -88,3 +90,26 @@ for j,command in enumerate('웃음 울음 분노 놀람 하트 인사 춤 앉기
     assert w.view(p,2000+j)['emote']==command
     assert not w.view(p,2003+j)['emote']
 print('PASS ten timed emotes')
+
+# Strike a second rat during the first one's cooldown and exercise the real tick.
+w.users.clear()
+w.mobs[:]=[w.spawn(i) for i in range(len(w.mobs))]
+w.join('timers',0)
+p=w.users['timers']
+p.update(z=13,x=3,y=10,last=3000)
+for m in w.mobs:m['next']=4000
+rat,other=[m for m in w.mobs if m['z']==13][:2]
+w.strike(p,rat,999,3000)
+w.strike(p,other,1,3001)
+assert other['next']==3001.5 and rat['next']==3060
+w.tick(3001.51)
+assert not rat['hp']
+w.users.clear()
+w.tick(3059.99)
+assert not rat['hp']
+w.tick(3060)
+assert rat['hp']==rat['maxhp']
+for z,k,delay in [(1,0,30),(1,5,45),(3,2,60),(5,11,75),(3,4,600),(4,9,600),(5,12,600)]:
+    assert w.respawn_delay(next(m for m in w.mobs if m['z']==z and m['k']==k))==delay
+assert w.respawn_delay(next(m for m in w.mobs if m.get('rat')=='거대쥐'))==300
+print('PASS rat aggro, full cooldown and all respawn tiers')

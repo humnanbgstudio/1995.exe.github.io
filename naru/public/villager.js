@@ -232,7 +232,7 @@ const parts=designs.map((_,i)=>makeParts(i))
  }
  function keyboard(key){
   if(submitting)return
-  if(key==='ArrowDown'||key==='ArrowUp')editRow=(editRow+(key==='ArrowDown'?1:5))%6
+  if(key==='ArrowDown'||key==='ArrowUp')editRow=(editRow+(key==='ArrowDown'?1:options.length-1))%options.length
   if(key==='ArrowLeft'||key==='ArrowRight')changeOption(editRow,key==='ArrowRight'?1:-1)
   if(/^Digit[123]$/.test(key))draft.face=draft.hair=Number(key.at(-1))-1
   selected=draft.hair%3

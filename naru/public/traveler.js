@@ -241,8 +241,9 @@ function draw(x,y,f,m={},parts=[]){
  }
  leg(1-near);leg(near)
  if(dx)arm(1-near,true)
- const w=dx?(q?6:5):7
- for(let j=b+1;j<=v+5;j++){
+ const woman=d.gender===1
+ const w=(dx?(q?6:5):7)-(woman?1:0)
+ for(let j=b+1;j<=(woman?belt:v+5);j++){
   const k=j-v,t=Math.max(0,-k/(v-b))
   const X=round(u+(n-u)*t+Math.max(k,0)*(m.lag||0)/5)
   const r=w+(j===b+1?-2:j< belt-2?0:j<belt+2?-1:Math.floor((j-belt)/5))
@@ -259,6 +260,22 @@ function draw(x,y,f,m={},parts=[]){
    line(n+5-i,b+1,u+(dx?dx*2:-4)-i,belt,trim[i+1])
   }
  }else line(n,b+2,u,belt,cloth[1])
+ if(woman){
+  // Pleats follow the hips. The hem clears both the feet and the floor when crouching.
+  const bottom=Math.min(-4,v+9-round((m.take||0)*3))
+  const skirt=dress?cloth:d.body?dyes[3]:dyes[1]
+  for(let y=belt;y<=bottom;y++){
+   const f=(y-belt)/Math.max(1,bottom-belt)
+   const r=w-1+round(5*f),x=u+round(f*((m.lag||0)-dx*(m.stride||0)))
+   band(x,y,r,skirt)
+   for(let k=-1;k<=1;k++){
+    const fold=x+round((k-.22)*r*.57)
+    dot(fold,y,skirt[1]);dot(fold+1,y,skirt[k===1?2:3])
+   }
+   if(y===bottom-1)box(x-r+1,y,r*2-1,1,trim[2])
+   if(y===bottom)box(x-r,y,r*2+1,1,ink)
+  }
+ }
  bevel(u-w,belt-1,w*2+1,4,'#763e28','#ae6c40',ink)
  if(!rear){
   const X=u+(dx?dx*3:2)
@@ -281,13 +298,45 @@ function draw(x,y,f,m={},parts=[]){
    band(X,top+8+j,j>9?1:2,j===1?[ink,heads.r,heads.t,heads.t]:[ink,heads.h,heads.j,heads.k])
   }
  }
- if(dx)tail()
+ const locks=[ink,heads.h,heads.j,heads.k]
+ function tresses(){
+  if(hair===2){
+   if(!hat)for(let j=-4;j<=2;j++)band(n-dx*5,top+j,Math.min(4,6+j),locks)
+   return
+  }
+  const braid=hair===1
+  for(let j=0;j<17;j++){
+   const sway=round((m.lag||0)*j/10)
+   const x=n-dx*(5+Math.min(3,j))+sway+(braid&&j%4<2?1:0)
+   const r=braid?2:Math.max(1,(dx?4:6)-Math.floor(j/5))
+   band(x,top+8+j,r,locks)
+   if(!braid&&j<13)dot(x-1,top+8+j,heads.h)
+   if(braid&&j>=12&&j<=14)band(x,top+8+j,2,edging[1])
+  }
+ }
+ if(woman){
+  if(dx||(!rear&&hair===2))tresses()
+  if(!dx&&!rear&&hair===0)for(const side of [-1,1])for(let j=9;j<19;j++)band(n+side*6,top+j,1,locks)
+ }else if(dx)tail()
  const mask=newFaces[rear?3:dx?q?2:1:0]
  mask.split('\n').forEach((row,j)=>[...row].forEach((key,i)=>{
   if(key!=='.')dot(n+(dx||1)*(i-7),top+j,heads[key])
  }))
- if(rear)tail()
- if(hair&&hair!==2){
+ if(woman){
+  if(rear)tresses()
+  else if(!dx){
+   for(let i=0;i<5;i++){
+    dot(n-1-i,top+4+Math.floor(i/2),heads.j)
+    dot(n+2+i,top+4+Math.floor(i/2),heads.h)
+   }
+   for(const side of [-1,1]){
+    for(let j=7;j<12;j++)dot(n+side*6,top+j,heads.h)
+    dot(n+side*4,top+10,heads.s)
+   }
+   dot(n,top+12,heads.r)
+  }
+ }else if(rear)tail()
+ if(!woman&&hair&&hair!==2){
   const ax=n+(dx?-dx*6:rear?0:4)
   band(ax,top+6,2,[ink,heads.h,heads.j,heads.k])
   dot(ax,top+6,[0,G,G,'#c95834','#86c4af','#e4dbb1'][hair])

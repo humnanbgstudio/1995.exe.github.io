@@ -67,8 +67,9 @@ def authenticate(d,c,ip):
             design=d.get('design',{})
             if not isinstance(design,dict):raise ValueError
             if not re.fullmatch('[가-힣a-zA-Z0-9]{0,7}',design.get('name','')):raise ValueError
-            for k,n in zip(('body','hair','face','skin','ink','cloth'),(2,6,6,4,5,6)):
+            for k,n in zip(('body','hair','face','skin','ink','cloth','gender'),(2,6,6,4,5,6,2)):
                 if type(design.get(k,0))!=int or not 0<=design.get(k,0)<n:raise ValueError
+            if design.get('gender')==1 and design.get('hair',0)>=3:raise ValueError
             with db:
                 if character(token) is None:
                     db.execute('INSERT INTO designs VALUES(?,?)',(token,json.dumps(design)))

@@ -90,7 +90,7 @@ def join(t,look,design=None):
     row=load_hero(t)
     p=json.loads(row) if row else dict(name='나루'+str(random.randrange(100,1000)),hp=60,mp=30,lv=1,xp=0,coin=15,pot=4,blade=0,shard=0,quest=False,armed=True)
     if not row and design and design.get('name'):p['name']=design['name']
-    p.setdefault('design',{k:v for k,v in (design or {}).items() if k in ('body','hair','face','skin','ink','cloth')})
+    p.setdefault('design',{k:v for k,v in (design or {}).items() if k in ('body','hair','face','skin','ink','cloth','gender')})
     p.setdefault('autoLoot',bool(p['quest']))
     p.setdefault('cacheFound',False)
     p.setdefault('owned',[])
@@ -456,6 +456,14 @@ def tick(now):
                 x,y=m['x']+dx,m['y']+dy
                 if dist(p,x,y)<n and free(m,x,y):
                     m.update(x=x,y=y,face=directions.index((dx,dy)));break
+def respawn_delay(m):
+    if m.get('rat')=='거대쥐':return 300
+    if m['k'] in (4,9,12):return 600
+    if m['k']==11:return 75  # Furnace encounter objective
+    if m['z'] in (3,4,5,13,14,18,19,24,25):return 60
+    if m['k'] in (0,3):return 30
+    return 45
+
 def strike(p,m,dmg,now):
     if not m['hp'] or p['death']:return False
     p['credit']=now
@@ -467,9 +475,9 @@ def strike(p,m,dmg,now):
     if m['k']==0 and m['hp']:m['next']=now+.22
     if m['k']==3:
         for o in mobs:
-            if o['k']==3 and o['z']==m['z'] and dist(o,m['x'],m['y'])<=7:o.update(angry=now+6,next=now+.5)
+            if o['hp'] and o['k']==3 and o['z']==m['z'] and dist(o,m['x'],m['y'])<=7:o.update(angry=now+6,next=now+.5)
     if m['hp']:return False
-    m['next']=now+(45 if m['k'] in (4,9,12) else 75 if m['k']==11 else 10)
+    m['next']=now+respawn_delay(m)
     eligible=[(t,q) for t,q in users.items() if allied(p,q) and q['z']==m['z'] and
               (not q['death'] or m['k'] in (4,9,12)) and now-q.get('credit',-100)<=20 and dist(q,m['x'],m['y'])<=10]
     for token,q in eligible:
