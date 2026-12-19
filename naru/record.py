@@ -41,6 +41,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
  p.evaluate("""async()=>{
   await audio.resume()
   window.recordBus=audio.createMediaStreamDestination()
+  const clock=audio.createConstantSource();clock.offset.value=0;clock.connect(recordBus);clock.start()
   const stream=canvas.captureStream(30)
   stream.addTrack(recordBus.stream.getAudioTracks()[0])
   const parts=[]
