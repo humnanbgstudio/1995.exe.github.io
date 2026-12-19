@@ -21,7 +21,7 @@ const DOS=(()=>{
     say('  HUMNANBG SOFT    /    1995 겨울호                 [ VGA · FM SOUND ]','#ff5')
     say('  '+'='.repeat(70),'#0aa')
     ids.forEach((id,i)=>say('  '+(i+1)+'.  '+pad(games[id].name,26)+pad(id+'.EXE',17)+games[id].genre,'#5ff',id))
-    say('  N   '+pad('짭람의나라',26)+pad('NARU.EXE',17)+'저문성 0.85','#5ff','NARU')
+    say('  N   '+pad('달빛전기',26)+pad('DALBIT.EXE',17)+'온라인 RPG · 초승달','#5ff','DALBIT')
     say('  COM  PC통신                    COMMATE.EXE     블루넷','#5ff','COM')
     say('  M    파일 관리                 MDIR.EXE        보기 · 복사 · 이동','#5ff','M')
     say('  SET  환경 설정                 SETUP.EXE       소리 · 화면','#5ff','SETUP')
@@ -58,7 +58,7 @@ const DOS=(()=>{
     const files={'C:':['DOS','GAMES','COMMATE','AUTOEXEC.BAT','CONFIG.SYS','MENU.BAT','README.TXT'],
       'C:\\DOS':['COMMAND.COM','MDIR.EXE','EDIT.EXE','SETUP.EXE'],'C:\\COMMATE':['COMMATE.EXE','DOWNLOAD'],
       'C:\\COMMATE\\DOWNLOAD':(profile.id?profile:stored||profile).files.map(f=>f.name),
-      'C:\\GAMES':[...ids,'NARU'],'C:\\GAMES\\NARU':['NARU.EXE'],'A:':['INSTALL.EXE','DISK1.DAT'],'D:':edition95.deskFiles.map(f=>f[0])}
+      'C:\\GAMES':[...ids,'DALBIT'],'C:\\GAMES\\DALBIT':['DALBIT.EXE'],'A:':['INSTALL.EXE','DISK1.DAT'],'D:':edition95.deskFiles.map(f=>f[0])}
     for(const id of ids)files['C:\\GAMES\\'+id]=[id+'.EXE','README.TXT','SETUP.EXE','INSTALL.EXE',...(Arcade.saved(id)?[id+'.SAV']:[])]
     WorkDisk.tree(files)
     return files
@@ -112,7 +112,7 @@ const DOS=(()=>{
       })
       return
     }
-    if(['N','NARU','짭람의나라'].includes(cmd))return location.assign('naru/public/')
+    if(['N','NARU','DALBIT','달빛전기'].includes(cmd))return location.assign('naru/public/')
     const id=cmd==='2'?'TRADE':ids[Number(cmd)-1]||cmd
     if(ids.includes(id)){
       if(free<580)return say('Not enough conventional memory. 580 KB required.\nCLEAN 명령으로 상주 프로그램을 내린 후 다시 실행하세요.','#f55')

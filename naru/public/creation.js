@@ -20,7 +20,7 @@ function creator(){
  box(0,0,640,480,'#140e2160')
  bevel(58,64,524,366,'#251830',G,D)
  bevel(63,69,514,356,'#392636','#975e44',D)
- txt(320,98,'◆   저문나루  ·  새 인물   ◆',P,20,true,true)
+ txt(320,98,'◆   달빛전기  ·  새 인물   ◆',P,20,true,true)
  bevel(82,116,190,213,'#cfad7c','#ffdea0',D)
  for(let j=0;j<4;j++){
   let x=129+j%2*93,y=218+Math.floor(j/2)*103

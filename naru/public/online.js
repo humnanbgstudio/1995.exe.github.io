@@ -53,7 +53,7 @@ function modemScreen(ms){
  bevel(97,82,446,312,'#080873','#68efef','#10102a')
  bevel(101,86,438,304,'#09097a','#79e6ed','#79e6ed')
  box(114,99,412,26,'#007f83')
- txt(320,118,'저문성  /  중앙 서버 접속', '#ffffff',16,true)
+ txt(320,118,'달빛전기  /  초승달 서버 접속', '#ffffff',16,true)
  steps.forEach(([at,text],i)=>{
   if((elapsed>=at||dialing.skip)&&(i!==7||ready))txt(133,152+i*22,text,i===7?G:'#eefcff',15)
  })
