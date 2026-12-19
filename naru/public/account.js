@@ -66,9 +66,11 @@ async function accountRequest(data){
 let lookMessage=''
 async function enterGame(){
  if(!choosingLook||submitting)return
+ const name=nickname.value.trim()
+ if(!/^[가-힣a-zA-Z0-9]{0,7}$/.test(name)){lookMessage='별명은 한글, 영문, 숫자만 가능합니다.';return}
  submitting=true;lookMessage='선택을 저장하고 있어요…'
  try{
-  const data=await accountRequest({a:'choose',look:villager.selected})
+  const data=await accountRequest({a:'choose',look:villager.selected,design:{...draft,name}})
   if(data.authRequired)return location.reload()
   if(!data.ok)throw Error()
   startCharacter(data.look)
@@ -76,7 +78,7 @@ async function enterGame(){
  finally{submitting=false}
 }
 function startCharacter(look){
- villager.restore(look)
+ nickname.hidden=true;villager.restore(look)
  choosingLook=false;titleOpen=false;buttons=[];document.body.classList.remove('intro');poll()
 }
 async function logout(){

@@ -2,7 +2,7 @@
 const runtime='https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'
 async function boot(){
  importScripts(runtime+'pyodide.js')
- const [py,source]=await Promise.all([loadPyodide({indexURL:runtime}),fetch('world.py').then(r=>r.text())])
+ const [py,source]=await Promise.all([loadPyodide({indexURL:runtime}),fetch('world.py?v=16').then(r=>r.text())])
  py.runPython(source)
  py.runPython(`
 snapshot=None
@@ -17,7 +17,7 @@ def dispatch(raw):
     request=json.loads(raw)
     if 'initial' in request:snapshot=request['initial']
     dirty=False
-    data=play('local',request['action'],request['look'])
+    data=play('local',request['action'],request['look'],request.get('design'))
     return json.dumps([data,snapshot if dirty else None])
 `)
  return py.globals.get('dispatch')

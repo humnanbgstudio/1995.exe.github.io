@@ -26,6 +26,7 @@ db.execute('''CREATE TABLE IF NOT EXISTS accounts(
     login TEXT PRIMARY KEY, salt BLOB, password BLOB, hero_id TEXT UNIQUE)''')
 db.execute("""CREATE TABLE IF NOT EXISTS characters(
     hero_id TEXT PRIMARY KEY, look INTEGER NOT NULL CHECK(look BETWEEN 0 AND 2))""")
+db.execute('CREATE TABLE IF NOT EXISTS designs(hero_id TEXT PRIMARY KEY, data TEXT)')
 def character(token):
     row=db.execute('SELECT look FROM characters WHERE hero_id=?',(token,)).fetchone()
     return row[0] if row else None
@@ -58,7 +59,14 @@ def authenticate(d,c,ip):
         with lock:
             token=session(sid)
             if not token:return dict(authRequired=True),None
+            design=d.get('design',{})
+            if not isinstance(design,dict):raise ValueError
+            if not re.fullmatch('[가-힣a-zA-Z0-9]{0,7}',design.get('name','')):raise ValueError
+            for k,n in zip(('body','hair','face','skin','ink','cloth'),(2,6,6,4,5,6)):
+                if type(design.get(k,0))!=int or not 0<=design.get(k,0)<n:raise ValueError
             with db:
+                if character(token) is None:
+                    db.execute('INSERT INTO designs VALUES(?,?)',(token,json.dumps(design)))
                 db.execute('INSERT OR IGNORE INTO characters VALUES(?,?)',(token,look))
             return dict(ok=True,look=character(token)),None
     if action=='logout':
@@ -129,7 +137,8 @@ class Handler(SimpleHTTPRequestHandler):
                 if not t:return self.reply(dict(authRequired=True))
                 look=character(t)
                 if look is None:return self.reply(dict(needsLook=True))
-                data=world.play(t,d,look)
+                row=db.execute('SELECT data FROM designs WHERE hero_id=?',(t,)).fetchone() if t not in users else None
+                data=world.play(t,d,look,json.loads(row[0]) if row else None)
                 body=json.dumps(data,ensure_ascii=False).encode()
         except (ValueError,KeyError,TypeError,AttributeError):return self.send_error(400)
         self.reply(body)

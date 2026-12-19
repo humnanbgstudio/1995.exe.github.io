@@ -30,7 +30,7 @@ function crown(kind){
  }}
  })
 }
-function meadow(grove){
+function meadow(grove,terrain){
  seed=448
  maps[1]=layer(W,H,()=>{
  box(0,0,W,H,'#929446')
@@ -40,7 +40,7 @@ function meadow(grove){
  for(let j=-24;j<=24;j++)if(rand(28)>Math.abs(j))dot(i,v+j,'#d4b56799')
  }
  speck(0,0,W,H,170000,['#ede79838','#53391435','#37431c35','#fff6a838'])
- for(let j=0;j<4200;j++){
+ for(let j=0;j<2700;j++){
  let x=rand(W),y=rand(H)
  for(let i=-1;i<=1;i++){line(x,y,x+i*2,y-rand(5),'#4c592a88');dot(x+i,y-2,'#d7be5f')}
  if(!rand(9))box(x,y-4,2,2,pick(['#f5d67a','#fbe8c0','#be6031']))
@@ -57,7 +57,7 @@ function meadow(grove){
  }
  wood(18,113,4,37);bevel(4,117,51,18,'#70401b',G,D);txt(29,130,'◀ 주막',P,12,true)
  })
- newLands(grove)
+ newLands(grove,terrain)
  canopies.length=0
  grove.forEach(([x,y],i)=>canopies.push({x,y,tree:crown((i+2)%3)}))
 }
@@ -70,7 +70,7 @@ function tween(p,ms){
 }
 function creature(m,x,y,t,ms){
  let f=m.face,d=f===1?-1:1,side=f===1||f===2,back=f===3
- if(m.k===0||m.k===3)return play.animal(m,x,y,t,ms)
+ if([0,3,5,6].includes(m.k))return play.animal(m,x,y,t,ms)
  const hit=ms-(moving.get(m.id)?.hurt??-999)-94,pounce=Math.max(0,1-(s.now-m.attack)/.28)
  const h=Math.round(Math.sin(t*Math.PI)*4+pounce*3)
  shade(x,y,9,3)
@@ -127,6 +127,9 @@ function creature(m,x,y,t,ms){
 function moment(x,y,ms,e){
  let dt=ms-e.at-200
  if(dt<0||dt>510)return
+ if(dt<75)for(const i of [-1,1]){
+  line(x+2*i,y+2,x+6*i,y-2,'#fffdea');line(x+2*i,y+6,x+5*i,y+9,P)
+ }
  c.save();c.globalAlpha=Math.min(1,(510-dt)/180)
  txt(x,y-15-Math.round(dt*.042),e.text,e.color,12,true,true);c.restore()
 }
@@ -146,9 +149,10 @@ function tone(hz,end,length,vol=.035,delay=0,wave='triangle'){
 }
 function track(data,old){
  const ms=performance.now()
- if(!maps[1]&&data.grove)meadow(data.grove)
+ if(!maps[1]&&data.grove)meadow(data.grove,data.terrain)
  if(old?.z!==me.z){
  moving.clear();sparks.length=0
+ if(old&&me.revived!==old.revived){tone(220,90,.35);tone(440,660,.38,.05,.45)}
  if(old){held='';dialog=null;add(zones[me.z]+'에 들어왔습니다.','#244c46')}
  return
  }
@@ -162,6 +166,7 @@ function track(data,old){
  Object.assign(o,{x,y,at:ms,duration:p.k!=null?185:158})
  if(p.id===me.id)tone((p.x+p.y)%2?115:135,51,.071,.022)
  }
+ if(p.lv>q.lv)o.level=ms
  if(p.skill>q.skill&&p.id===me.id)tone(277,890,.33)
  if(p.bloom>q.bloom){
  o.bloomAt=ms
@@ -215,10 +220,10 @@ function field(ms){
  let hover
  for(let d of s.drops){if(sparks.some(e=>e.fallen&&e.x===d.x&&e.y===d.y&&ms-e.at<510))continue;let [x,y]=pos(d)
  shade(x,y,6,2);box(x-1,y-8,3,10,G);box(x-5,y-4,11,3,G);gem(x,y-3)
- if(Math.abs(x-left-pointer.x)<10&&Math.abs(y-3-top-pointer.y)<10)hover=[x-left,y-top]
+ if(Math.abs(x-left-pointer.x)<10&&Math.abs(y-3-top-pointer.y)<10)hover=[x-left,y-top,d.item]
  dot(x+Math.round(Math.sin(ms*.01)*5),y-7,P)}
  const chars=me.z===2?canopies:me.z?[]:s.npcs.map(([x,y,name],i)=>({x,y,name,i}))
- let bubbles=[],avoid=[]
+ let bubbles=[],avoid=[],names=[]
  for(let p of [...chars,...s.players,...s.mobs].sort((a,b)=>a.y-b.y)){
  let [x,y,t]=tween(p,ms)
  if(x<left-88||x>left+508||y<top-10||y>top+496)continue
@@ -260,14 +265,22 @@ function field(ms){
   }
   y+=stage===2?12:6
  }
- txt(x,y-50,p.name,p.id===me.id?'#d6ffae':P,12,true,true)
+ let ny=y-50
+ while(names.some(([u,v])=>Math.abs(x-u)<46&&Math.abs(ny-v)<13))ny-=13
+ names.push([x,ny]);avoid.push([x-left-25,ny-top-12,x-left+25,ny-top])
+ txt(x,ny,p.name,p.id===me.id?'#d6ffae':s.party.some(q=>q.id===p.id)?'#87e6ff':'#ffffff',12,true,true)
+ if(o?.level&&ms-o.level<850){
+  const age=ms-o.level
+  for(let i=-2;i<=2;i++)box(x+i*6,y-(age*.09+16*i+40)%68,1,9,i%2?G:P)
+  txt(x,ny-14,'경지 상승',G,12,true,true)
+ }
  const msg=s.chat.filter(v=>v[0]===p.id&&s.now-v[3]<4).pop()
  if(msg)bubbles.push([x-left,y-top-63,msg[2].slice(0,22)])
  }
  for(const e of sparks)if(e.fallen&&ms-e.at<510){
  const [x,y]=pos(e),dt=ms-e.at
  c.save();c.globalAlpha=Math.min(1,(510-dt)/125)
- if([0,3].includes(e.fallen.k))play.animal(e.fallen,x,y,1,ms,dt);else creature(e.fallen,x,y,1,ms);c.restore()
+ if([0,3,5,6].includes(e.fallen.k))play.animal(e.fallen,x,y,1,ms,dt);else creature(e.fallen,x,y,1,ms);c.restore()
  }
  for(let j=sparks.length-1;j>=0;j--){
  let e=sparks[j],[x,y]=pos(e)
@@ -275,6 +288,10 @@ function field(ms){
  }
  c.translate(left,top)
  roster()
+ if(me.revived&&s.now-me.revived<3){
+  bevel(93,276,236,28,'#321e29',G,D)
+  txt(211,296,'쓰러져 저문나루에서 부활했습니다.',P,12,true)
+ }
  for(let j=0;j<(me.z===3?0:14);j++){
  let x=(j*117+ms*.014)%420,y=(j*83+ms*.024)%357
  x+=6*Math.sin(ms*.003+j);box(x,y,3,1,'#ffd3d2');dot(x+1,y+1,'#f48c99')
@@ -282,7 +299,7 @@ function field(ms){
  c.font='12px neo'
  if(!me.z&&!me.quest&&!bubbles.length)bubble(154,104,me.shard>=3?'달조각을 가져왔구나!':'달조각을 구해 주겠소?',G)
  play.bubbles(bubbles,avoid)
- if(hover)bubble(hover[0],hover[1]-12,'달조각 · 5냥',G)
+ if(hover)bubble(hover[0],hover[1]-12,hover[2]?itemNames[hover[2]]+' · 달조각':'달조각 · 5냥',G)
  if(ms<rewardUntil){box(119,305,182,23,D);txt(210,321,'의뢰 완료  +30냥 · 자동 줍기',G,12,true)}
  if(!me.z)txt(381,223,'들판 ▶',P,12,true,true)
  c.restore()

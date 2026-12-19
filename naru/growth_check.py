@@ -1,0 +1,86 @@
+"""Local deterministic field, migration and progression assertions."""
+import os,json
+os.environ['YEOUL_DB']=':memory:'
+import server
+from public import world as w
+
+all_tiles={(x,y) for x in range(28) for y in range(3,18) if w.clear(1,x,y)}
+visited={(1,7)}
+todo=list(visited)
+while todo:
+    x,y=todo.pop()
+    for dx,dy in w.directions:
+        q=x+dx,y+dy
+        if q in all_tiles-visited:
+            visited.add(q)
+            todo.append(q)
+assert visited==all_tiles and not visited & w.blocked
+assert all(w.clear(m['z'],m['x'],m['y']) for m in w.mobs)
+print('PASS connected field',len(visited),'tiles and',len(w.mobs),'spawn points')
+w.join('a',2)
+p=w.users['a']
+old=json.loads(server.load_hero('a'))
+for key in ['owned','slots','design']:del old[key]
+old.update(lv=3,coin=100,shard=3,gear=1)
+server.store_hero('a',json.dumps(old))
+w.users.clear()
+w.join('a',2)
+p=w.users['a']
+assert p['lv']==3 and p['gear']==1 and p['look']==2 and not p['owned']
+p.update(x=5,y=7)
+def act(a,**kw):return w.act('a',dict(a=a,**kw),1000)
+act('quest')
+assert p['coin']==130 and p['quest']
+act('quest')
+assert p['coin']==130 and p['shard']==0
+p.update(z=1,x=13,y=7)
+for m in w.mobs:m.update(next=1200)
+m=w.mobs[3]
+w.strike(p,m,100,1000)
+assert p['shard']==1 and len(p['owned'])==1
+p['owned']=[1,2,3,4,5,6,7]
+base=w.stats(p)
+for i in range(3):act('equip',slot=i)
+assert w.stats(p)['armor']>base['armor'] and w.stats(p)['power']>base['power']
+w.users.clear()
+w.join('a',2)
+p=w.users['a']
+assert p['quest'] and p['slots']==[1,3,6] and len(p['owned'])==7
+for i,n in enumerate([2,3,2]):
+    for _ in range(n):act('equip',slot=i)
+assert w.stats(p)==base
+print('PASS legacy save, single quest payment, auto loot, gear persistence and unequip')
+p.update(last=1000,z=1,x=12,y=8)
+w.tick(1001)
+assert not m['hp']
+w.tick(1011)
+assert m['hp']==m['maxhp']
+p.update(last=1011,z=1,x=14,y=8)
+dog=w.mobs[3];boar=w.mobs[6]
+dog.update(x=13,y=8,next=0)
+boar.update(x=15,y=8,next=0)
+w.tick(1012)
+assert p['hp']==60-6-11
+p.update(hp=1,pot=1)
+w.act('a',dict(a='pot'),1012)
+assert p['hp']==31
+p['hp']=1
+w.tick(1014)
+assert not p['z'] and p['hp']==70 and p['revived']==1014
+dog.update(x=10,y=8,next=0)
+for i in range(5):w.tick(1016+i)
+assert (dog['x'],dog['y'])==(dog['sx'],dog['sy'])
+print('PASS respawn, double attack, potion, death, revival, return')
+for j in range(1,5):
+    p.update(z=0,skill=0,mp=30)
+    act('job',i=j)
+    p.update(z=1,x=3,y=7)
+    m.update(x=4,y=7,hp=100)
+    act('skill')
+    assert p['mp']==24 and p['job']==j
+print('PASS four class skills')
+for j,command in enumerate('웃음 울음 분노 놀람 하트 인사 춤 앉기 잠 박수'.split()):
+    w.act('a',dict(a='chat',text='/'+command),2000+j)
+    assert w.view(p,2000+j)['emote']==command
+    assert not w.view(p,2003+j)['emote']
+print('PASS ten timed emotes')

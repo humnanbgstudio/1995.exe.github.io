@@ -6,21 +6,31 @@ directions=[(0,1),(-1,0),(1,0),(0,-1)]
 npcs=[(5,5,'주모 연화'),(11,5,'약장수'),(3,8,'대장장이'),(9,8,'나그네'),(6,10,'악사'),(12,9,'파수꾼')]
 # Shared collision and scenery positions, in tiles.
 grove=[(4,4),(11,5),(10,10),(3,10),(16,4),(18,9),(15,14),(6,15),(25,5),(24,15),(20,13)]
+# Same tile landmarks are sent once on map initialization.
+pond={(x,y) for x in range(6,11) for y in range(9,13) if (x-8)**2+2*(y-10.5)**2<7}
+stream={(12,y) for y in range(3,18) if y not in (7,8,14)}
+props=[(6,5,'cart'),(8,6,'fence'),(9,6,'fence'),(14,5,'log'),(15,5,'log'),(17,9,'rock'),(5,11,'rock'),(23,14,'cave')]
+blocked=pond|stream|{(x,y) for x,y,_ in props}
 def clear(z,x,y):
+    if z==1 and (x,y) in blocked:return False
     if z:return (1<=x<=27 and 3<=y<=17 and (x,y) not in grove) or (x,y)==(0,7)
     if not(0<=x<=14 and 2<=y<=12):return False
     return not (y<4 or y==12 or (y<6 and (x<4 or x>11)) or (y>8 and (x<3 or x>12)) or (x in (0,14) and y!=7) or (x,y) in [(a,b) for a,b,_ in npcs] or (x in (1,2,3) and y==9) or (x in (10,11) and y==6) or (x==1 and y==6))
 def dist(p,x,y):return abs(p['x']-x)+abs(p['y']-y)
 def save(t,p):
-    store_hero(t,json.dumps({k:p[k] for k in ('name','hp','mp','lv','xp','coin','pot','blade','shard','quest','armed','charge','book','job','bag','gear')}))
+    store_hero(t,json.dumps({k:p[k] for k in ('name','hp','mp','lv','xp','coin','pot','blade','shard','quest','armed','charge','book','job','bag','gear','owned','slots','design')}))
 def home(p):
     p.update(x=7,y=7,z=0,face=0)
     for x,y in [(7,7),(6,7),(8,6),(9,7),(6,8),(8,8)]:
         if not any(q['z']==0 and dist(q,x,y)==0 for q in users.values()):
             p.update(x=x,y=y);break
-def join(t,look):
+def join(t,look,design=None):
     row=load_hero(t)
     p=json.loads(row) if row else dict(name='나루'+str(random.randrange(100,1000)),hp=60,mp=30,lv=1,xp=0,coin=15,pot=4,blade=0,shard=0,quest=False,armed=True)
+    if not row and design and design.get('name'):p['name']=design['name']
+    p.setdefault('design',{k:v for k,v in (design or {}).items() if k in ('body','hair','face','skin','ink','cloth')})
+    p.setdefault('owned',[])
+    p.setdefault('slots',[0,0,0])
     p['look']=look
     p.setdefault('charge',3)
     p.setdefault('book',0)
@@ -36,8 +46,11 @@ def spawn(i):
     j=i%14
     x,y=[(5,7),(8,4),(8,11),(12,8),(12,4),(14,13),(17,7),(19,15),(22,5),(24,8),(26,12),(9,15),(5,14),(20,10)][j]
     k=([0,3][j%2] if z==1 else (1 if j%3 else 2) if z==2 else (4 if j==9 else 2))
-    hp=[14,32,38,11,168][k]+(12 if z==3 and k==2 else 0)
-    return dict(id=i,z=z,x=x,y=y,k=k,hp=hp,maxhp=hp,next=0,hit=0,face=1,attack=0,warn=None,pulse=0)
+    if z==1:
+        x,y={2:(6,8),3:(13,8),4:(13,4)}.get(j,(x,y))
+        k={3:5,6:6,7:5,9:6,10:5,13:6}.get(j,k)
+    hp=[14,32,38,11,168,30,54][k]+(12 if z==3 and k==2 else 0)
+    return dict(id=i,z=z,x=x,y=y,sx=x,sy=y,k=k,hp=hp,maxhp=hp,next=0,hit=0,face=1,attack=0,warn=None,pulse=0)
 mobs=[spawn(i) for i in range(42)]
 def free(m,x,y):
     z=m['z']
@@ -85,12 +98,41 @@ def party(p,d,now):
     q['invite']=None
     return '파티에 합류했습니다.'
 
+# Slot zero retains the original sword and crafting bonuses.
+equipment_names=['없음','나뭇가지','철검','수련복','가죽갑옷','철갑옷','두건','철투구']
+slots=[-1,0,0,1,1,1,2,2]
+def stats(p):
+    w,c,h=p['slots']
+    return dict(power=(5+3*p['blade']+[0,1,5][w] if p['armed'] else 1)+p['lv']+3*bool(p['gear']&2)+5*bool(p['gear']&4),
+                armor=2*(p['job']==1)+2*bool(p['gear']&1)+{0:0,3:1,4:3,5:5}[c]+{0:0,6:1,7:2}[h])
+
+def collect(p,item):
+    if item and item not in p['owned']:p['owned'].append(item)
+
 def damage(t,p,amount,now):
-    p['hp']-=max(1,amount-2*(p['job']==1)-2*bool(p['gear']&1))
+    p['hp']-=max(1,amount-stats(p)['armor'])
     p['pose']=''
     p['hit']=now
     if p['hp']<=0:
-        home(p);p['hp']=55+5*p['lv'];save(t,p)
+        p.update(revived=now);home(p);p['hp']=55+5*p['lv'];save(t,p)
+
+def approach(m,goal):
+    from collections import deque
+    start=(m['x'],m['y'])
+    pending=deque([(start,None)])
+    visited={start}
+    while pending:
+        (x,y),step=pending.popleft()
+        if (x,y)==goal:
+            if step:
+                dx,dy=step
+                m.update(x=start[0]+dx,y=start[1]+dy,face=directions.index(step))
+            return
+        for dx,dy in directions:
+            q=x+dx,y+dy
+            if q not in visited and (free(m,*q) or q==goal and step):
+                visited.add(q)
+                pending.append((q,step or (dx,dy)))
 
 def tick(now):
     drops[:]=[b for b in drops if b['until']>now]
@@ -113,6 +155,21 @@ def tick(now):
             m.update(warn=None,next=now+.65,attack=now)
             continue
         t=min((k for k,q in users.items() if q['z']==m['z']),key=lambda k:dist(users[k],m['x'],m['y']),default=None)
+        if m['k']>=5:
+            m['next']=now+.72
+            origin=m['sx'],m['sy']
+            if not t or dist(m,*origin)>6 or dist(users[t],*origin)>7 or dist(users[t],m['x'],m['y'])>5:
+                if dist(m,*origin):approach(m,origin)
+                continue
+            target=users[t]
+            if dist(target,m['x'],m['y'])>1:
+                approach(m,(target['x'],target['y']))
+            else:
+                delta=target['x']-m['x'],target['y']-m['y']
+                if delta in directions:m['face']=directions.index(delta)
+                m.update(attack=now,next=now+1.35)
+                damage(t,target,8 if m['k']==5 else 13,now)
+            continue
         if not t:continue
         p=users[t];n=dist(p,m['x'],m['y'])
         if m['k']==4 and n<=5 and now>=m['pulse']:
@@ -145,12 +202,13 @@ def strike(p,m,dmg,now):
               and (q is p or dist(q,m['x'],m['y'])<=5)]
     share,extra=divmod(reward(m),len(eligible))
     for token,q in eligible:
-        q['bag'][m['k']]+=1
+        q['bag'][min(m['k'],3) if m['k']>=5 else m['k']]+=1
+        item=random.choice(((3,0,0),(4,0),(6,0),(1,0,0),(7,5),(4,2,6),(5,7,2))[m['k']])
         if m['k']<3:q['book'] |= 1<<m['k']
         if q['quest']:
-            q['coin']+=5;q['shard']+=1
+            q['coin']+=5;q['shard']+=1;collect(q,item)
         else:
-            drops.append(dict(z=m['z'],owner=q['id'],x=m['x'],y=m['y'],until=now+80))
+            drops.append(dict(z=m['z'],owner=q['id'],item=item,x=m['x'],y=m['y'],until=now+80))
         amount=share+(extra if q is p else 0)
         q['xp']+=amount
         q['earned']+=amount
@@ -204,6 +262,16 @@ def adventure(t,p,d,now):
 def act(t,d,now):
     p=users[t];p['last']=now
     a=d.get('a','')
+    if a=='equip':
+        slot=d.get('slot')
+        if type(slot)!=int or not 0<=slot<=2:return '장비 칸을 확인하세요.'
+        choices=[0]+[i for i in p['owned'] if slots[i]==slot]
+        if len(choices)==1:return '아직 해당 장비가 없습니다.'
+        index=(choices.index(p['slots'][slot])+1)%len(choices)
+        p['slots'][slot]=choices[index]
+        if slot==0:p['armed']=True
+        save(t,p)
+        return equipment_names[choices[index]]+' 착용' if index else '장비 해제'
     if a=='pose':
         pose=d.get('pose')
         if pose in ('wave','bow') and now-p['atk']>.34:
@@ -214,6 +282,9 @@ def act(t,d,now):
     if a in ('travel','job','craft','skill'):return adventure(t,p,d,now)
     if a=='chat' and now-p['msg']>.5:
         s=' '.join(d['text'].split())[:56]
+        if s in ('/웃음','/울음','/분노','/놀람','/하트','/인사','/춤','/앉기','/잠','/박수'):
+            p.update(emote=s[1:],emoted=now,msg=now,pose='bow' if s=='/인사' else '',posed=now,face=0)
+            return ''
         if s:
             p['msg']=now;chat.append([p['id'],p['name'],s,now]);del chat[:-30]
     if a=='rename':
@@ -242,8 +313,7 @@ def act(t,d,now):
                 m=next((e for e in mobs if e['z']==p['z'] and e['hp'] and (e['x'],e['y'])==(p['x']+dx*j,p['y']+dy*j)),None)
                 if not m:continue
                 p['reach']=j
-                dmg=(13 if spell else 5+3*p['blade'] if p['armed'] else 1)+p['lv']
-                dmg+=3*bool(p['gear']&2)+5*bool(p['gear']&4)
+                dmg=(13+p['lv']+3*bool(p['gear']&2)+5*bool(p['gear']&4)) if spell else stats(p)['power']
                 p['charge']=min(3,p['charge']+1)
                 defeated=strike(p,m,dmg,now)
                 save(t,p)
@@ -267,7 +337,9 @@ def act(t,d,now):
         delta=(items[0]['x']-p['x'],items[0]['y']-p['y'])
         p['pickupFace']=directions.index(delta) if delta in directions else p['face']
         p['reachItem']=True
-        for e in items:drops.remove(e)
+        for e in items:
+            collect(p,e.get('item',0))
+            drops.remove(e)
         n=len(items);p['coin']+=n*5;p['shard']+=n;save(t,p)
         return f'달조각 {n}개와 엽전 {n*5}냥을 주웠습니다.'
     if a=='weapon':
@@ -293,18 +365,18 @@ def act(t,d,now):
         save(t,p);return {'quest':'의뢰 완료! 30냥 · 전리품 자동 줍기 활성화','rest':'체력과 마력을 회복했습니다.','blade':'검을 강화했습니다.','buy':'약초를 구입했습니다.'}[a]
     return ''
 def view(p,now):
-    return {k:p[k] for k in ('x','y','face','look','id','name','armed','spell','atk','hit','hp','pose','posed','bloom','book','job','skill')}|dict(pickupFace=p.get('pickupFace',0),reachItem=p.get('reachItem',False),aim=p.get('aim',0),reach=p.get('reach',1),swing=now-p['atk']<.24,flash=now-p['hit']<.2)
+    return {k:p[k] for k in ('x','y','lv','face','look','design','gear','blade','slots','id','name','armed','spell','atk','hit','hp','pose','posed','bloom','book','job','skill')}|dict(emote=p.get('emote','') if now-p.get('emoted',0)<2 else '',pickupFace=p.get('pickupFace',0),reachItem=p.get('reachItem',False),aim=p.get('aim',0),reach=p.get('reach',1),swing=now-p['atk']<.24,flash=now-p['hit']<.2)
 
-def play(t,d,look):
+def play(t,d,look,design=None):
     now=time.monotonic()
     tick(now)
     notice=''
     if d.get('a')=='join' and t not in users:
-        join(t,look)
+        join(t,look,design)
     if t in users:
         notice=act(t,d,now)
         p=users[t]
-        data=dict(me=p,party=[{k:q[k] for k in ('id','name','hp','lv','job','z')} for q in members(p)],players=[view(q,now) for q in users.values() if q['z']==p['z']],count=len(users),chat=chat,now=now,npcs=npcs,grove=grove if not d.get("a") or d.get("a")=="join" else None,
+        data=dict(me=p|stats(p),terrain=[sorted(pond),sorted(stream),props] if d.get('a')=='join' else None,party=[{k:q[k] for k in ('id','name','hp','lv','job','z')} for q in members(p)],players=[view(q,now) for q in users.values() if q['z']==p['z']],count=len(users),chat=chat,now=now,npcs=npcs,grove=grove if not d.get("a") or d.get("a")=="join" else None,
                   mobs=[dict(m,flash=now-m['hit']<.23) for m in mobs if p['z']==m['z'] and m['hp']],drops=[e for e in drops if e['z']==p['z'] and e['owner']==p['id']],notice=notice)
     else:data=dict(notice=notice or '다시 입장해 주세요')
     return data

@@ -3,7 +3,7 @@ const solo=document.body.dataset.mode==='solo'?(()=>{
  let worker,ready,profile,key,initial
  function load(){
   if(!ready)ready=new Promise((resolve,reject)=>{
-   worker=new Worker('solo-worker.js')
+   worker=new Worker('solo-worker.js?v=16')
    worker.onerror=reject
    worker.onmessage=e=>e.data==='ready'?resolve():reject(Error('runtime'))
   }).catch(e=>{worker?.terminate();ready=null;throw e})
@@ -22,7 +22,7 @@ const solo=document.body.dataset.mode==='solo'?(()=>{
    return navigator.locks.request(key,()=>{
     profile=JSON.parse(localStorage.getItem(key))
     if(profile.look==null){
-     profile.look=d.look
+     profile.look=d.look;profile.design=d.design
      localStorage.setItem(key,JSON.stringify(profile))
     }
     return {ok:true,look:profile.look}
@@ -58,7 +58,7 @@ const solo=document.body.dataset.mode==='solo'?(()=>{
      resolve(state)
     }catch(error){reject(error)}
    }
-   worker.postMessage({action,look:profile.look,initial})
+   worker.postMessage({action,look:profile.look,design:profile.design,initial})
    initial=undefined
   })
  }

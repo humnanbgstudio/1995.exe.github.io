@@ -226,40 +226,19 @@ const parts=designs.map((_,i)=>makeParts(i))
  function begin(){
   const hint=location.hash.match(/^#look-([ABC])$/)
   selected=hint?'ABC'.indexOf(hint[1]):0
-  buttons=[]
-  choosingLook=true
+  draft.face=draft.hair=selected
+  buttons=[];choosingLook=true;nickname.hidden=false
   canvas.style.imageRendering='pixelated'
  }
  function keyboard(key){
   if(submitting)return
-  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(key))
-   selected=(selected+(['ArrowLeft','ArrowUp'].includes(key)?2:1))%3
-  if(/^Digit[123]$/.test(key))selected=Number(key.at(-1))-1
+  if(key==='ArrowDown'||key==='ArrowUp')editRow=(editRow+(key==='ArrowDown'?1:5))%6
+  if(key==='ArrowLeft'||key==='ArrowRight')changeOption(editRow,key==='ArrowRight'?1:-1)
+  if(/^Digit[123]$/.test(key))draft.face=draft.hair=Number(key.at(-1))-1
+  selected=draft.hair%3
   if(key==='Enter'||key==='Space')enterGame()
  }
- function menu(){
-  box(0,0,640,480,'#140e2155')
-  bevel(83,152,474,300,'#20192b','#ffcf88','#120c1b')
-  bevel(87,156,466,292,'#302036','#895454','#643e43')
-  txt(320,185,'◆   캐릭터 선택   ◆',P,20,true,true)
-  txt(320,205,'한 번 정하면 바꿀 수 없어요. 다음 로그인부터 바로 입장합니다.','#dfbda4',12,true)
-  designs.forEach(({name},i)=>{
-   const x=105+i*146,on=i===selected
-   bevel(x,217,138,154,on?'#814039':'#22182c',on?'#ffe299':'#97705f','#150e23')
-   bevel(x+4,221,130,120,on?'#e4c48d':'#aa9279','#492333','#ecc086')
-   txt(x+16,239,String(i+1),B,12,true)
-   c.save()
-   c.translate(x+69,328);c.scale(2,2)
-   play.actor(0,0,0,0,[0,0,i])
-   c.restore()
-   txt(x+69,362,(on?'▶ ':'')+name,on?'#fff2b0':'#dfc49f',14,true,true)
-   button(x,217,138,154,()=>{if(!submitting)selected=i})
-  })
-  bevel(232,382,176,32,'#8b3536','#ffd892','#140e21')
-  txt(320,404,'확정하고 입장',P,16,true,true)
-  button(232,382,176,32,enterGame)
-  txt(320,436,lookMessage||'← → 선택   ·   Enter 확정',P,12,true)
- }
+ function menu(){creator()}
 // Each cel is composed on its own native grid. Coordinates are relative to the
 // centre of the feet. Positive profile offsets point in the direction of travel.
 const profile=[
@@ -422,5 +401,5 @@ function makeCell(index,f,w,attack,armed,phase,pose,stage,hit){
   c.imageSmoothingEnabled=false
   c.drawImage(cells.get(key),Math.round(x)-anchor[0],Math.round(y)-anchor[1])
  }
- return {begin,menu,keyboard,player,restore(i){selected=i},get selected(){return selected}}
+ return {begin,menu,keyboard,player,restore(i){selected=i},get selected(){return choosingLook?draft.hair%3:selected}}
 })()

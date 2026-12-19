@@ -65,7 +65,7 @@ function stats(){
  }
  if(tab===0){
  txt(452,93,'이름　 '+p.name);txt(452,109,'신분　 '+jobs[p.job]+'　Lv.'+p.lv)
- txt(452,124,'무기　 '+(p.armed?'솔바람검 +'+p.blade:'맨손'))
+ txt(452,124,'공격 '+p.power+'   방어 '+p.armor+'   약초 '+p.pot)
  disk(535,135,6,5,D);box(528,135,15,3,'#ac772f');box(534,134,3,3,G)
  play.panel(p)
  gem(569,166)
@@ -98,7 +98,7 @@ function stats(){
  txt(535,276,'B 닫기',B,12,true)
  }else{
  box(444,80,182,205,'#d4c198')
- const lines=tab===1?['솔바람검 +'+p.blade+'  [W]','약초 '+p.pot+' [E]  달조각 '+p.shard,'─ 제작 재료 ─',...materials.map((v,i)=>v+'   '+p.bag[i]),'C 마을 공방 · 장착품',...['토끼털 조끼','여우 매듭','월영옥'].filter((v,i)=>p.gear&(1<<i))]:['방향키 이동  Shift 회전','A 검격　1 월광술','2 꽃바람　3 비기',', 줍기　Shift+, 모두','F 대화　E 약초','T 이동 · 귀환','G 파티　Shift+G 탈퇴','J 전직　C 제작',', 줍기 H 인사 V 손짓','Enter 말하기　M 소리','F2 별명　Esc 닫기','I 가방  W 검 착용']
+ const lines=tab===1?['공격 '+p.power+'  방어 '+p.armor+'  강화 +'+p.blade,'약초 '+p.pot+' [E]  달조각 '+p.shard,'─ 장비 순환 · 해제 ─',...['X 무기','Z 옷','R 머리'].map((v,i)=>v+'  '+(!i&&!p.armed?'맨손':itemNames[p.slots[i]])),...[[1,2],[3,4,5],[6,7]].map(ids=>ids.filter(n=>p.owned.includes(n)).map(n=>itemNames[n]).join(' ')||'·'),'C 공방  '+['조끼','매듭','옥'].filter((v,i)=>p.gear&(1<<i)).join(' '),...[[0,1],[2,3,4]].map(ids=>ids.map(i=>materials[i]+' '+p.bag[i]).join(' '))]:['방향키 이동  Shift 회전','A 검격　1 월광술','2 꽃바람　3 비기',', 줍기　Shift+, 모두','F 대화　E 약초','T 이동 · 귀환','G 파티　Shift+G 탈퇴','J 전직　C 제작',', 줍기 H 인사 V 손짓','Enter 말하기　M 소리','F2 별명　Esc 닫기','I 가방  W 검 착용']
  lines.forEach((t,i)=>txt(451,95+i*16,t))
  }
  guide(p)
@@ -126,7 +126,7 @@ function paint(ms){
  c.drawImage(frame,0,0)
  if(me){
  field(ms);stats()
- if(window.caption){box(19,24,201,21,D);txt(25,39,window.caption,P,12)}
+ if(window.caption){box(202,24,221,21,D);txt(208,39,window.caption,P,12)}
  txt(392,12,'로그아웃',P,12,true,true)
  button(358,0,68,15,logout)
  txt(220,12,'◆  '+zones[me.z]+'  ◆',P,12,true,true)
@@ -161,7 +161,9 @@ function talk(i){
  if(ds[i]>2)return add(s.npcs[i][2]+' 가까이 두 칸 안으로 다가가세요.')
  held=''
  dialog={title:s.npcs[i][2],lines:[
- [me.quest?'덕분에 등불을 밝혔소.':'동쪽 들판에서 동물을 사냥하고','달조각 세 개면 30냥과 자동 줍기를 드리리다.'],
+ me.quest?[performance.now()<rewardUntil?'덕분에 오늘 밤 등불을 밝힐 수 있겠소.':'어서 오시오. 오늘도 들판에 나가시는가?']:
+ [me.shard>=3?'오, 달조각을 모두 모아 왔구나!':me.shard?'아직 달조각이 '+(3-me.shard)+'개 모자라는구먼.':'들판에서 달조각 세 개를 구해 주겠소?',
+ '세 개를 건네면 30냥과 자동 줍기를 드리리다.'],
  ['약초 한 뿌리로 체력을 30 회복한다오.'],['단단한 검일수록 큰 피해를 주지.','세 번까지 벼려 주겠네.'],
  ['검은 눈앞 한 칸, 월광술은 네 칸까지 닿지.','Shift를 누르고 방향을 돌려 보게.'],
  ['달 밝은 밤에 강 건너 사라진 뱃사공…','그가 남긴 것이 달조각이라 하더군.'],
@@ -206,6 +208,10 @@ function press(k,shift){
  key(k,shift)
 }
 onkeydown=e=>{
+ if(e.target===nickname){
+  if(e.code==='Enter'&&!e.isComposing)enterGame()
+  return
+ }
  if(!form.hidden){
   if(e.code==='Escape'&&!form.hidden)closeAccount()
   return
@@ -255,6 +261,8 @@ function update(data){
  if(me.book===7)add('사냥 도감을 완성했습니다!','#902743')
  }
  if(old){
+ if(me.revived!==old.revived)add('쓰러졌습니다. 저문나루에서 부활했습니다.','#932828')
+ for(const i of me.owned)if(!old.owned.includes(i))add('장비 획득 · '+itemNames[i]+'  [I] 가방','#16504a')
  if(me.invite&&!old.invite)add(me.invite.name+'님의 파티 초대 · G로 확인','#863622')
  if(data.party.length!==s.party.length)add(me.leader?'일행 '+data.party.length+'명 · 5칸 이내 경험치 분배':'파티가 종료되었습니다.','#13564b')
  if(me.earned>old.earned)add('경험 +'+(me.earned-old.earned)+'　'+materials.flatMap((v,i)=>me.bag[i]>old.bag[i]?[v+' +'+(me.bag[i]-old.bag[i])]:[]).join('  '),'#185446')

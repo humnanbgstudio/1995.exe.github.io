@@ -1,5 +1,5 @@
 const jobs=['떠돌이','철위','비연','화령','약선'],dyes=[0,4,3,1,2]
-const beasts=['산토끼','불여우','그늘박쥐','들쥐','월식왕']
+const beasts=['산토끼','불여우','그늘박쥐','들쥐','월식왕','들개','멧돼지']
 const materials=['토끼털','여우실','밤날개','낡은 가죽','월식핵']
 const skills=['전직 필요','방패울림','섬광찌르기','불꽃나비','봄비 치유']
 function menu(title,lines,opts){
@@ -54,7 +54,7 @@ function roster(){
  })
 }
 
-function newLands(grove){
+function newLands(grove,terrain){
  maps[2]=maps[1]
  maps[1]=layer(W,H,()=>{
   c.drawImage(maps[2],0,0)
@@ -64,13 +64,14 @@ function newLands(grove){
    for(let n=0;n<10;n++)disk(x+rand(22)-11,y-rand(9),5,4,pick(['#467936','#77a632','#a4c54b']))
    blossom(x,y-10)
   }
-  for(let j=0;j<150;j++){
+  for(let j=0;j<64;j++){
    let x=rand(W),y=90+rand(400)
    for(let k=0;k<5;k++){
     x+=rand(14)-6;y+=rand(7)-3
     box(x,y,1,4,'#51812c');box(x-1,y-1,3,2,k%2?'#ffb7b1':'#fffedc');dot(x,y,'#eab753')
    }
   }
+  landmarks(terrain)
  })
  maps[3]=layer(W,H,()=>{
   box(0,0,W,H,'#171529')

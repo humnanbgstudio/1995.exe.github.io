@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
   p.click('#account [type=submit]')
   if signup:
    p.wait_for_function('choosingLook && !me')
-   p.keyboard.press('ArrowRight')
+   p.keyboard.press('2')
    assert p.evaluate('villager.selected===1')
    p.keyboard.press('Enter')
   p.wait_for_function('!!me')
