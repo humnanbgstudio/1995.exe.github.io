@@ -200,7 +200,7 @@ function field(ms){
   txt(cx+dx*14,cy+dy*12+2,['▼','◀','▶','▲'][me.face],G,11,true,true)
  }
  const chars=me.z===2?canopies:locals().map(([i,x,y])=>({x,y,name:s.npcs[i][2],i}))
- let bubbles=[],avoid=[],names=[]
+ let bubbles=[],avoid=[],names=[],overlays=[]
  const stack=[...chars,...s.players,...s.mobs].map(p=>{
   const point=tween(p,ms)
   return {p,point,foot:point[1]}
@@ -288,7 +288,7 @@ function field(ms){
  }else{
   c.save()
   if(p.hidden)c.globalAlpha=.48
-  if(p.casting)play.player(x,y,p,face,1,0,false,'cast',.23,ms)
+  if(p.casting)play.player(x,y,p,face,1,0,false,'cast',Math.min(.23,artAge*.7),ms)
   else if(artAge<.48&&p.artFx[4]===me.z){
    const n=p.artFx[0]-20
    const blade=p.job===1?![1,2,4].includes(n):p.job===2&&![1,4].includes(n)
@@ -299,10 +299,11 @@ function field(ms){
   c.restore()
   if(p.poisoned||p.protection)txt(x,y-41,p.poisoned?'독':'보호 '+p.protection,'#adeeba',10,true,true)
  }
- artEffect(p,x,y)
+ overlays.push(()=>artEffect(p,x,y))
  if(s.now-p.healed<.7)txt(x,y-49-Math.floor((s.now-p.healed)*11),'+'+p.recovery,'#98ff9f',12,true,true)
  if(s.now-p.evaded<.36)txt(x,y-47,'회피',P,11,true,true)
  if(s.now-p.blocked<.23)for(let i=0;i<7;i++)line(x+8,y-23,x+8+11*Math.sin(i),y-23+11*Math.cos(i),G)
+ if(p.immune&&s.now-p.revived<3)txt(x,y+11,'보호 '+Math.ceil(p.immune),G,10,true,true)
  if(s.now-p.revived<.65)for(let i=-3;i<=3;i++)box(x+i*4,y-50*(s.now-p.revived),1,9,i%2?P:G)
  if(p.spell&&active){
  let [a,b]=[[0,1],[-1,0],[1,0],[0,-1]][face],end=p.reach*27,front=Math.min(end,dt*.83)
@@ -313,10 +314,10 @@ function field(ms){
  if(pose==='take'){
   y+=stage===2?12:6
  }
- const ny=labelY(x,y-50,Math.max(24,p.name.length*6+6))
+ const ny=labelY(x,y-(artAge<.6?67:53),Math.max(24,p.name.length*6+6))
  if(ny!=null){
  avoid.push([x-left-25,ny-top-12,x-left+25,ny-top])
- txt(x,ny,(p.death?'혼령 ':p.casting?'숨잇기 ':p.shielded?'방어 ':'')+p.name,p.id===me.id?'#d6ffae':s.party.some(q=>q.id===p.id)?'#87e6ff':'#ffffff',12,true,true)
+ txt(x,ny,(p.death?'혼령 ':p.casting?'소생 ':p.shielded?'방어 ':'')+p.name,p.id===me.id?'#d6ffae':s.party.some(q=>q.id===p.id)?'#87e6ff':'#ffffff',12,true,true)
  }
  if(ny!=null&&o?.level&&ms-o.level<850){
   const age=ms-o.level
@@ -326,6 +327,7 @@ function field(ms){
  const msg=s.chat.filter(v=>v[0]===p.id&&s.now-v[3]<4).pop()
  if(msg)bubbles.push([x-left,y-top-63,msg[2].slice(0,22)])
  }
+ for(const draw of overlays)draw()
  if(focus){
   const [x,y]=tween(focus,ms)
   const behind=s.players.some(q=>q.x===focus.x&&q.y===focus.y+1)
@@ -333,7 +335,8 @@ function field(ms){
    // Side ticks locate a target hidden behind the player's shoulders.
    for(const sign of [-1,1]){box(x+sign*16-1,y-9,3,7,G);box(x+sign*14-1,y-9,3,2,G)}
   }
-  let v=Math.max(top+18,y-mobHeight(focus))
+  const busy=s.players.some(p=>p.artFx&&s.now-p.artFx[1]<.65&&Math.abs(p.artFx[2]-focus.x)<=1)
+  let v=Math.max(top+18,y-mobHeight(focus)-(busy?34:0))
   while(names.some(([a,b])=>Math.abs(a-x)<65&&Math.abs(b-v)<16))v-=16
   if(v<top+16)v=Math.min(top+305,y+23)
   box(x-14,v,29,5,D);box(x-13,v+1,Math.ceil(27*focus.hp/focus.maxhp),3,'#fb7350')

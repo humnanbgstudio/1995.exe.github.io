@@ -6,7 +6,7 @@ def snapshot(page):
     page.wait_for_function('me && !busy && queue.length===0',polling=25)
     return page.evaluate("""() => {
       const state={}
-      for(const key of 'name z x y lv coin hp blade slots gear armed owned xp bag pot med death quest shard autoLoot visited'.split(' '))state[key]=me[key]
+      for(const key of 'name z x y lv coin hp blade slots gear armed owned xp bag pot med death quest shard autoLoot visited kit wear hideHat starterClaimed'.split(' '))state[key]=me[key]
       state.floor=s.drops.map(({owner,...item})=>item)
       return state
     }""")
@@ -63,6 +63,9 @@ def run():
                 now=time.monotonic()
                 for i,t in enumerate(tokens):
                     p=w.users[t]
+                    if not p['kit']:p['kit']=[w.instance('z13'),w.instance('z13')]
+                    p['wear'][7]=p['kit'][turn%2]['uid']
+                    p['hideHat']=bool(turn%2)
                     p.update(z=11 if not i else 10,x=14,y=10,lv=9,hp=88,death=None,coin=100+turn,
                              slots=[2,3,0],owned=[2,3],xp=turn,blade=1,quest=bool(i),shard=0,autoLoot=bool(i))
                     m=w.spawn(70)
@@ -71,7 +74,7 @@ def run():
                     if i and turn%2:w.damage(t,p,500,now)
                     w.save(t,p)
             for i,page in enumerate(pages):
-                page.wait_for_function('me.xp>='+str(turn)+'&&me.coin>='+str(100+turn)+'&&me.z==='+str(10 if i else 11)+'&&'+('me.autoLoot' if i else 's.drops.length===1')+'&&!!me.death==='+str(bool(i and turn%2)).lower())
+                page.wait_for_function('me.xp>='+str(turn)+'&&me.coin>='+str(100+turn)+'&&me.z==='+str(10 if i else 11)+'&&'+('me.autoLoot' if i else 's.drops.length>=1')+'&&!!me.death==='+str(bool(i and turn%2)).lower())
             before=list(map(snapshot,pages))
             for i in [turn%2,1-turn%2]:
                 with pages[i].expect_navigation(wait_until='load'):

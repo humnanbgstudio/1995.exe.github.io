@@ -120,7 +120,7 @@ def clear(z,x,y):
 def dist(p,x,y):return abs(p['x']-x)+abs(p['y']-y)
 def save(t,p):
     if p['z'] not in p.setdefault('visited',[]):p['visited'].append(p['z'])
-    store_hero(t,json.dumps({k:p[k] for k in ('name','hp','mp','lv','xp','coin','pot','blade','shard','quest','armed','charge','book','job','bag','gear','owned','slots','design','changes','arts','training','med','bosses','death','grave','potion_at','version','miss','cool','z','x','y','face','bar','autoLoot','cacheFound','visited','trialKills')}))
+    store_hero(t,json.dumps({k:p[k] for k in ('name','hp','mp','lv','xp','coin','pot','blade','shard','quest','armed','charge','book','job','bag','gear','owned','slots','design','changes','arts','training','med','bosses','death','grave','potion_at','version','miss','cool','z','x','y','face','bar','autoLoot','cacheFound','visited','trialKills','kit','wear','hideHat','starterClaimed')}))
 def occupant(z,x,y,skip=None):
     return next((q for q in users.values() if q is not skip and q['z']==z and not dist(q,x,y)),None)
 
@@ -167,6 +167,10 @@ def join(t,look,design=None):
     if p.get('version',0)<7:
         rescale(p,(55+5*p['lv'],30))
     p.update(version=7)
+    p.setdefault('starterClaimed',False)
+    p.setdefault('kit',[])
+    p.setdefault('wear',[None]*len(parts))
+    p.setdefault('hideHat',False)
     p.setdefault('bar',[None]*7)
     p.setdefault('miss',[0,0]);p.setdefault('cool',{})
     p['bag'] += [0]*(len(materials)-len(p['bag']))
@@ -324,7 +328,119 @@ def seal(p):
     if p['lv']>=10 and 9 in p['bosses']:return 1
     return 0
 
+# The legacy three slots remain the base layer for existing saves.
+parts='주무기 보조무기 갑옷 투구 장갑 신발 목걸이 왼반지 오른반지 허리띠 등'.split()
+grades='일반 정제 희귀 명품 전설'.split()
+catalog={}
+def define(key,name,job,slot,lv,grade,tier,zone=None):
+    cost=(lv*9+10)*(1+grade)
+    catalog[key]=dict(key=key,name=name,job=job,slot=slot,lv=lv,grade=grade,tier=tier,zone=zone,
+        attack=tier*2+grade if slot==0 else int(slot in (1,4,7,8))*tier,
+        defense=tier*2 if slot==2 else tier if slot in (1,3,5,9) else 0,
+        hp=tier*(6 if slot==2 else 2),mp=tier*(4 if job in (3,4) or slot==6 else 1),
+        bonus=grade+1 if grade>=2 else 0,buy=0 if zone else cost,sell=cost//5,
+        recipe=None if zone else [16 if lv<=10 else 9 if lv<=20 else 21,lv//5*2,cost//2],
+        art=key,icon='bag-'+key,ground='floor-'+key)
+for job,rows in enumerate([
+ ('수련철검 청동장검 흑철검 적월도 은광대검 파성검','버들방패 철벽방패 산성대방패','수련찰갑 흑철찰갑 홍련판갑','수련철모 철위투구 봉황투구'),
+ ('수련쌍검 달잎단검 그림자쌍검 은월쌍도 흑영쌍아 월하쌍극','손칼 은날손칼 월하비수','밤빛무복 그림자경갑 월하전포','검은두건 비연관 은월건'),
+ ('버들법장 홍옥법장 벽옥법장 뇌운법장 자운법장 천화법장','불씨경 홍옥경 천화경','버들포 벽옥장포 자운법의','구름건 자운관 천화관'),
+ ('대나무지팡이 약초목장 청심목장 백련장 영목지팡이 월백신장','청심부 백련부 월백경전','약초복 백련포 월백법의','풀잎건 백련관 월백관')],1):
+    for slot,names in enumerate(rows):
+        for tier,name in enumerate(names.split(),1):
+            level=tier*5 if not slot else [5,15,25][tier-1]
+            define(f'{job}-{slot}-{tier}',name,job,slot,level,(level-5)//10,tier)
+for z,slot,name in [(1,6,'멧돼지의어금니'),(2,10,'달그늘망토'),(3,6,'달그림자목걸이'),(4,5,'수달가죽신'),
+        (5,9,'불씨의심장'),(13,7,'작은은반지'),(14,5,'물길장화'),(15,9,'수련띠'),(16,4,'북문장갑'),
+        (17,7,'물빛반지'),(18,4,'숯장이장갑'),(19,6,'불꽃목걸이'),(24,4,'청동손목띠'),(25,6,'쥐왕의송곳니'),
+        (30,9,'흑철허리띠'),(31,7,'순은결정반지'),(32,10,'산채두령망토'),(33,5,'숯빛신')]:
+    define('z'+str(z),name,0,slot,max(1,minimum[z]),3 if z in (5,19,31,32) else 2,2,z)
+def instance(key,source=None):
+    # Store the actual source on each copy, including identical rings.
+    return dict(uid=secrets.token_hex(12),key=key,plus=0,life=100,
+                origin=source['z'] if source else None,
+                monster=source['k'] if source else None,rat=source.get('rat','') if source else '')
+def outfit(p):
+    return [(catalog[r['key']],r) for r in p.get('kit',[]) if r['uid'] in p.get('wear',[])]
+def wardrobe(p):
+    return [next((catalog[r['key']]['tier'] for r in p.get('kit',[]) if r['uid']==uid),0)
+            if i!=3 or not p.get('hideHat') else 0 for i,uid in enumerate(p.get('wear',[])[:4])]
+gear_odds=(180,60,12)
+unique_odds=3
+
+def candidates(job,level,grade):
+    return [key for key,r in catalog.items() if r['job'] and r['job']==job and
+            r['grade']==grade and r['lv']<=max(5,level+5)]
+
+def gearroll(p,m):
+    special='z'+str(m['z'])
+    if special in catalog and random.randrange(10000)<unique_odds:
+        return instance(special,m)
+    roll=random.randrange(10000)
+    for grade,weight in enumerate(gear_odds):
+        if roll<weight:
+            choices=candidates(p['job'],m['lv'],grade)
+            return instance(random.choice(choices),m) if choices else None
+        roll-=weight
+    return None
+
+def kit_action(t,p,d):
+    op=d.get('op')
+    if op=='hat':p['hideHat']=not p['hideHat']
+    elif op=='sort':p['kit'].sort(key=lambda r:(catalog[r['key']]['slot'],-catalog[r['key']]['lv'],r['key']))
+    elif op in ('buy','craft','claim'):
+        r=catalog.get(str(d.get('key')))
+        if not r or not r['buy'] or r['job']!=p['job'] or p['z'] not in peace:return '마을에서 자기 사문 장비만 구매할 수 있습니다.'
+        if len(p['kit'])>=32:return '가방이 가득 찼습니다.'
+        if op=='claim':
+            if p['starterClaimed'] or not p['quest'] or r['lv']!=5 or r['slot']!=0:
+                return '달조각 의뢰 후 첫 사문 무기 한 번만 지급합니다.'
+            p['starterClaimed']=True
+        elif op=='craft':
+            material,count,cost=r['recipe']
+            if p['bag'][material]<count or p['coin']<cost:return '재료 또는 엽전이 부족합니다.'
+            p['bag'][material]-=count
+            p['coin']-=cost
+        else:
+            if p['coin']<r['buy']:return '엽전이 부족합니다.'
+            p['coin']-=r['buy']
+        item=instance(r['key'])
+        item['method']=op
+        p['kit'].append(item)
+    else:
+        item=next((v for v in p['kit'] if v['uid']==d.get('uid')),None)
+        if not item:return '소지한 장비를 선택하세요.'
+        r=catalog[item['key']]
+        uid=item['uid']
+        if op=='wear':
+            slot=d.get('slot',r['slot'])
+            if type(slot)!=int or not (slot==r['slot'] or slot==8 and r['slot']==7):return '부위 확인'
+            if p['lv']<r['lv'] or r['job'] not in (0,p['job']):return '요구 성과 사문을 확인하세요.'
+            if uid in p['wear']:p['wear'][p['wear'].index(uid)]=None
+            p['wear'][slot]=uid
+            if slot==0:p['armed']=True
+        elif op=='off':
+            if uid not in p['wear']:return '착용하지 않은 장비입니다.'
+            p['wear'][p['wear'].index(uid)]=None
+        elif op=='sell':
+            if uid in p['wear'] or p['z'] not in peace:return '마을에서 장비를 벗고 판매하세요.'
+            p['kit'].remove(item);p['coin']+=r['sell']
+        elif op=='upgrade':
+            fee=60*3**item['plus']
+            if item['plus']>=3 or p['z'] not in peace or p['coin']<fee:return '마을에서 비용과 강화 단계를 확인하세요.'
+            p['coin']-=fee;item['plus']+=1
+        else:return '장비 동작 확인'
+    p['hp']=min(p['hp'],limits(p)[0]);p['mp']=min(p['mp'],limits(p)[1])
+    save(t,p)
+    return '장비 변경 완료'
+
 def limits(p):
+    hp,mp=base_limits(p)
+    for r,item in outfit(p):
+        hp+=r['hp'];mp+=r['mp']
+    return hp,mp
+
+def base_limits(p):
     lv,j=p['lv'],p['job']
     if not j:return 55+5*lv,30
     hp,mp=((300,70),(220,100),(150,280),(190,240))[j-1]
@@ -339,10 +455,14 @@ def stats(p):
     j=p['job']
     rank=p['lv']//5
     hp,mp=limits(p)
-    return dict(maxHP=hp,maxMP=mp,magic=5+p['lv']+[0,0,1,5,3][j]*rank,
-                healing=[0,0,0,1,3][j]*rank,dodge=[0,0,8,2,3][j],
-                regen=[2,3,4,7,6][j],seal=seal(p),power=[0,1,2,3,1][j]*rank+(5+2*seal(p)+3*p['blade']+{0:0,1:1,2:5,8:3}[w] if p['armed'] else 1)+p['lv']+3*bool(p['gear']&2)+5*bool(p['gear']&4),
-                armor=[0,2,1,0,1][j]+[0,rank,rank//3,0,rank//2][j]+2*bool(p['gear']&1)+{0:0,3:1,4:3,5:5}[c]+{0:0,6:1,7:2}[h])
+    worn=outfit(p)
+    power=sum(r['attack']+item['plus'] for r,item in worn if r['slot'] or p['armed'])
+    defense=sum(r['defense'] for r,item in worn)
+    bonus=sum(r['bonus'] for r,item in worn)
+    return dict(maxHP=hp,maxMP=mp,magic=power+bonus+5+p['lv']+[0,0,1,5,3][j]*rank,
+                healing=bonus+[0,0,0,1,3][j]*rank,dodge=[0,0,8,2,3][j],
+                regen=[2,3,4,7,6][j],seal=seal(p),power=power+[0,1,2,3,1][j]*rank+(5+2*seal(p)+3*p['blade']+{0:0,1:1,2:5,8:3}[w] if p['armed'] else 1)+p['lv']+3*bool(p['gear']&2)+5*bool(p['gear']&4),
+                armor=defense+[0,2,1,0,1][j]+[0,rank,rank//3,0,rank//2][j]+2*bool(p['gear']&1)+{0:0,3:1,4:3,5:5}[c]+{0:0,6:1,7:2}[h])
 
 def collect(p,item):
     if item and item not in p['owned']:p['owned'].append(item)
@@ -352,15 +472,15 @@ prices=[2,5,6,3,80,4,7,5,10,25,14,8,10,0,6,10,2,5,6,15,11,15,19,7]
 # Independent basis-point rolls. Quest fragments and coins are handled at settlement.
 loot=[
  [('토끼털',6000),('약초',1200),('수련복',150)],
- [('여우실',6500),('약초',800),('나뭇가지',200)],
- [('밤날개',6500),('가죽갑옷',100)],
+ [('여우실',6000),('약초',800),('나뭇가지',200)],
+ [('밤날개',6000),('가죽갑옷',100)],
  [('낡은가죽',4500),('동전주머니',800),('두건',100)],
  [('월식핵',10000),('철투구',500),('부활부적',300)],
  [('송곳니',3500),('질긴가죽',2000),('가죽장갑',100)],
  [('고기',5000),('단단한가죽',2500),('철광석',500),('철검',50)],
- [('물비늘',5500),('약초',2500)],[('단단한가죽',4500),('질긴가죽',3500)],
+ [('물비늘',5500),('약초',1500)],[('단단한가죽',4500),('질긴가죽',3500)],
  [('물비늘',10000),('부활부적',800),('철검',400)],
- [('석탄',6000),('철광석',3200)],[('숯불',6500),('석탄',4000)],
+ [('석탄',6000),('철광석',3200)],[('숯불',6000),('석탄',4000)],
  [('철광석',10000),('석탄',10000),('부활부적',1200)]]
 potions=[('약초',1,5,30),('말린 약초',10,20,60),('회복탕',25,80,150),('산삼탕',45,250,400),('백년산삼',70,800,1000),('천년영약',90,3000,0)]
 def skill_data(j,i):
@@ -541,6 +661,12 @@ def tick(now):
         for token,owner in list(loot_sessions.items()):
             if owner not in owners:del loot_sessions[token]
     for t,p in list(users.items()):
+        if p.get('slash') and now>=p['slash'][0]:
+            due,target,zone,amount=p.pop('slash')
+            foe=next((m for m in mobs if m['id']==target and m['z']==zone and m['hp']),None)
+            if foe and not p['death'] and p['z']==zone and now-due<1 and dist(p,foe['x'],foe['y'])<=1:
+                strike(p,foe,amount,now)
+                save(t,p)
         if p['grave'] and p['grave'][4]<=time.time():p['grave']=None;save(t,p)
         if p.get('casting') and not any(q['id']==p['casting'][0] and q['death'] and allied(p,q)
                 and q['z']==p['z'] and dist(p,q['x'],q['y'])<=4 for q in users.values()):
@@ -714,6 +840,11 @@ def strike(p,m,dmg,now):
         if not q['quest'] and q['shard']+sum('달조각' in e['goods'] for e in drops if e['owner']==q['id'])<3:goods.append('달조각')
         if q['quest'] and q['autoLoot']:grant(q,goods);q['coin']+=money
         else:drops.append(dict(z=m['z'],owner=q['id'],money=money,goods=goods,item=next((equipment_names.index(n) for n in goods if n in equipment_names),0),x=m['x'],y=m['y'],until=now+80))
+        gear=gearroll(q,m)
+        if gear:
+            if q['quest'] and q['autoLoot'] and len(q['kit'])<32:q['kit'].append(gear)
+            else:drops.append(dict(z=m['z'],owner=q['id'],goods=[catalog[gear['key']]['name']],gear=gear,
+                                   money=0,item=0,x=m['x'],y=m['y'],until=now+80))
         q['share']=[now,amount,money,len(eligible)]
         grow(q,amount);q['earned']+=amount
         if q is not p:save(token,q)
@@ -753,7 +884,10 @@ def adventure(t,p,d,now):
         if p['job']:
             if p['lv']>=10 or p['changes']:return '직업이 확정되었습니다.'
             p['changes']+=1
-        old=limits(p);p.update(job=i,trialKills=0);rescale(p,old);save(t,p);return jobs[i]+' 선택! 사부에게 첫 기술을 배우세요.'
+        old=limits(p)
+        for idx,uid in enumerate(p['wear']):
+            if any(item['uid']==uid and catalog[item['key']]['job'] for item in p['kit']):p['wear'][idx]=None
+        p.update(job=i,trialKills=0);rescale(p,old);save(t,p);return jobs[i]+' 선택! 사부에게 첫 기술을 배우세요.'
     if a=='craft':
         if p['z'] not in peace or i not in range(3):return '마을에서 만드세요.'
         name,cost=recipes[i]
@@ -868,6 +1002,7 @@ def act(t,d,now):
         if a=='charm' and p['bag'][13]:
             p['bag'][13]-=1;revive(t,p,now,'charm');return '부활부적 사용'
         if a not in ('chat','sync','join','step','turn','leave',''):return '혼령 · T 귀환 / U 부적 / 일행 부활 대기'
+    if a=='kit':return kit_action(t,p,d)
     if a=='stall':
         i=d.get('i')
         if i not in (6,7,8) or not near_npc(p,i):return '좌판에 더 가까이 가세요.'
@@ -1039,13 +1174,19 @@ def act(t,d,now):
         p['pickupFace']=directions.index(delta) if delta in directions else p['face']
         p['reachItem']=True
         name=d.get('name')
+        full=False
         for e in items:
+            if 'gear' in e:
+                if name and name not in e['goods']:continue
+                if len(p['kit'])>=32:full=True;continue
+                p['kit'].append(e['gear']);drops.remove(e)
+                continue
             if not name or name=='엽전':p['coin']+=e['money'];e['money']=0
             got=[g for g in e['goods'] if not name or g==name]
             grant(p,got)
             e['goods']=[g for g in e['goods'] if g not in got]
             if not e['goods'] and not e['money']:drops.remove(e)
-        save(t,p);return ''
+        save(t,p);return '장비 가방이 가득 찼습니다.' if full else ''
     if a=='weapon':
         p['armed']=not p['armed'];save(t,p);return '검을 찼습니다.' if p['armed'] else '검을 풀었습니다.'
     if a=='pot':
@@ -1081,7 +1222,7 @@ def act(t,d,now):
     return ''
 def effects(p,now):
     return dict(artFx=p.get('artFx') if p.get('artFx') and now-p['artFx'][1]<3.6 else None,
-                blocked=p.get('blocked',0),evaded=p.get('evaded',0),revived=p.get('revived',0),
+                immune=max(0,p.get('safe',0)-now),blocked=p.get('blocked',0),evaded=p.get('evaded',0),revived=p.get('revived',0),
                 healed=p.get('healed',0),recovery=p.get('recovery',0),hidden=p.get('hidden',0)>now,poisoned=p.get('poison',0)>now,
                 protection=p.get('absorb',0) if p.get('shield',0)>now else 0)
 def party_view(p,now):
@@ -1090,7 +1231,7 @@ def party_view(p,now):
     return {k:p[k] for k in ('id','name','hp','lv','job','z','mp','x','y')} | effects(p,now) | dict(
         maxHP=hp,maxMP=mp,casting=casting,death=bool(p['death']),guard=p.get('guard',0)>now)
 def view(p,now):
-    return {k:p[k] for k in ('x','y','lv','face','look','design','gear','blade','slots','id','name','armed','spell','atk','hit','hp','pose','posed','bloom','book','job','skill','death')}|effects(p,now)|dict(casting=bool(p.get('casting')),shielded=p.get('shield',0)>now and p.get('absorb',0)>0 or p.get('guard',0)>now,emote=p.get('emote','') if now-p.get('emoted',0)<2 else '',pickupFace=p.get('pickupFace',0),reachItem=p.get('reachItem',False),aim=p.get('aim',0),reach=p.get('reach',1),swing=now-p['atk']<.24,flash=now-p['hit']<.2)
+    return {k:p[k] for k in ('x','y','lv','face','look','design','gear','blade','slots','hideHat','id','name','armed','spell','atk','hit','hp','pose','posed','bloom','book','job','skill','death')}|effects(p,now)|dict(wardrobe=wardrobe(p),casting=bool(p.get('casting')),shielded=p.get('shield',0)>now and p.get('absorb',0)>0 or p.get('guard',0)>now,emote=p.get('emote','') if now-p.get('emoted',0)<2 else '',pickupFace=p.get('pickupFace',0),reachItem=p.get('reachItem',False),aim=p.get('aim',0),reach=p.get('reach',1),swing=now-p['atk']<.24,flash=now-p['hit']<.2)
 
 def play(t,d,look,design=None):
     now=time.monotonic()
@@ -1104,7 +1245,7 @@ def play(t,d,look,design=None):
         data=dict(me=p|stats(p)|dict(checks=[requirements(p,i) for i in range(20,27)] if p['job'] else [],points=p['training']//balance['xpPerPoint'],need=need[min(99,p['lv'])],school=[skill_data(p['job'],i)|dict(check= requirements(p,i)) for i in [0,1,2,3,4]+([10] if p['job']==4 else [])] if p['job'] else []),terrain=[sorted(pond),sorted(stream),props] if d.get('a')=='join' else None,party=[party_view(q,now) for q in members(p)],players=[view(q,now) for q in users.values() if q['z']==p['z']],count=len(users),chat=chat,now=now,npcs=npcs,grove=grove if not d.get("a") or d.get("a")=="join" else None,
                   mobs=[dict(m,flash=now-m['hit']<.23) for m in mobs if p['z']==m['z'] and m['hp']],drops=[e for e in drops if e['z']==p['z'] and e['owner']==p['id']],notice=notice)
         if d.get('a')=='join':
-            data['city']=dict(curriculum=[[scroll(j,i) for i in range(20,27)] for j in range(1,5)],roads=roads,names=districts,residents=residents,minimum=minimum,
+            data['city']=dict(gear=catalog,parts=parts,grades=grades,curriculum=[[scroll(j,i) for i in range(20,27)] for j in range(1,5)],roads=roads,names=districts,residents=residents,minimum=minimum,
                 sites=sites,walk=[[[x,y] for x in range(28) for y in range(18) if clear(z,x,y)] for z in range(len(roads))])
     else:data=dict(notice=notice or '다시 입장해 주세요')
     return data
@@ -1210,6 +1351,9 @@ def discipline(t,p,i,now):
                 if i==22 and m.get('ember',0)>now:bonus=80;m['ember']=0
                 if i in (21,24):m['next']=max(m['next'],end);m['ice']=end
             if j==2 and i==23:m.update(caster=p['id'],ticks=5,venom=now+1,dot=max(1,power*30//100))
+            if j==1 and i==20:
+                p['slash']=[now+.24,m['id'],p['z'],max(1,power*pct//100)]
+                continue
             for _ in range({(1,25):3,(2,20):2,(2,25):2,(2,26):3}.get((j,i),1)):
                 if strike(p,m,max(1,power*(pct+bonus)//100),now):break
     p['cool'][str(i)]=time.time()+r['cooldownSec']

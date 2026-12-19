@@ -3,7 +3,7 @@ const solo=document.body.dataset.mode==='solo'?(()=>{
  let worker,ready,profile,key,initial
  function load(){
   if(!ready)ready=new Promise((resolve,reject)=>{
-   worker=new Worker('solo-worker.js?v=865')
+   worker=new Worker('solo-worker.js?v=87')
    worker.onerror=reject
    worker.onmessage=e=>e.data==='ready'?resolve():reject(Error('runtime'))
   }).catch(e=>{worker?.terminate();ready=null;throw e})

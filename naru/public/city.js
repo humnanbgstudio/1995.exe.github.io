@@ -28,7 +28,7 @@ let city,walkable,goal=null,routeWalk=null,showNames=false,altNames=false,cam=[0
 const teacherHome=[10,12,11,0,9,9]
 function setupCity(data){
  foreground.clear();maps[0]=streets(0)
- city=data
+ city=data;installGear(data)
  zones.splice(0,zones.length,...data.names)
  walkable=data.walk.map(row=>new Set(row.map(([x,y])=>100*x+y)))
  foreground.set(1,[])

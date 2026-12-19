@@ -146,7 +146,7 @@ function paint(ms){
   menu('사냥 도감',[0,1,2].map(i=>beasts[i]+' · '+((me.book>>i)&1?'기록 완료':'미발견')), [['닫기',()=>{}]])
   tab=1
  }
- if(dialog?.chart){buttons=[];chart()}else if(dialog){
+ if(dialog?.cab){paintCabinet()}else if(dialog?.chart){buttons=[];chart()}else if(dialog){
  buttons=[]
  const {title,lines,opts}=dialog
  let h=55+lines.length*18+opts.length*23,y=Math.round(189-h/2)
@@ -199,6 +199,10 @@ function write(type){
 }
 function key(k,shift=false){
  if(!me||!input.hidden)return
+ if(dialog?.cab)return cabinetKey(k)
+ if(!dialog&&!me.death&&(k==='KeyI'||k==='KeyS')){
+  tab=k==='KeyI'?1:0;return cabinet(tab)
+ }
  if(dialog?.skillId!=null&&shift&&/^Digit/.test(k)){
   send('bind',{i:(Number(k[5])+6)%10,value:dialog.skillId});dialog=null;buttons=[];return
  }
@@ -319,6 +323,10 @@ function update(data){
  if(old){
  if(me.hit>old.hit||me.atk>old.atk||me.hp<old.hp||me.earned>old.earned){routeWalk=null;nextTile=null}
  changes(old)
+ for(const item of me.kit||[])if(!old.kit?.some(q=>q.uid===item.uid)){
+  const r=city.gear[item.key]
+  add('장비 획득 · '+city.grades[r.grade]+' '+r.name+'  [I]',r.grade>=2?'#683485':'#16504a',2)
+ }
  if(old.earned<me.earned){held='';queue=queue.filter(d=>!['hit','spell'].includes(d.a))}
  if(me.death&&!old.death){dialog=null;routeWalk=null;goal=null;held=''}
  if(me.revived!==old.revived)add('부활했습니다. 공격 시 보호 해제.','#932828')

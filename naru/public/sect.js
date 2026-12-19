@@ -39,11 +39,25 @@ const emblems=[
 ]
 function schoolIcon(j,n,x,y){
  const ink=['','#ffbf72','#9bc8fb',['#ff8640','#91e6fc','#eee0ff'][n%3],'#95efbd'][j]
+ if(j===4&&n===1){
+  oval(x,y+2,5,5,'#4bad70',P);bevel(x-2,y-6,5,6,'#96d78a',P,D)
+  box(x-3,y-7,7,2,G);box(x-2,y,1,4,P);return
+ }
+ if(j===4&&n===2){
+  bevel(x-5,y-7,10,15,'#ffcf62',P,D)
+  for(let i=-4;i<4;i+=3)box(x-3,y+i,6,1,'#ac3530')
+  box(x-1,y-5,1,11,'#ac3530');return
+ }
+ if(j===4&&n===4){
+  for(const e of [-1,1])for(let i=0;i<3;i++)stick(x+e*2,y+3-i*2,x+e*(6-i),y-i*3,ink)
+  oval(x,y,3,5,'#42b796',P);box(x-1,y-2,2,2,P);return
+ }
+ if(j===1&&n===2){oval(x,y,6,7,'#9a4333',G);box(x-1,y-5,2,11,G);box(x-4,y-2,8,2,G);return}
  for(const path of emblems[j-1][n].split(' ')){
   const pts=path.match(/../g).map(pair=>[x+parseInt(pair[0],16)-8,y+parseInt(pair[1],16)-8])
   for(let k=1;k<pts.length;k++){
    const [a,b]=pts[k-1],[u,v]=pts[k]
-   line(a,b+1,u,v+1,'#1d1422');line(a,b,u,v,ink)
+   stick(a,b,u,v,ink);line(a,b+1,u,v+1,['','#a44224','#4651a3','#684883','#267152'][j])
   }
   box(...pts[0],2,2,'#fff1ba')
  }
@@ -82,7 +96,14 @@ function artEffect(p,x,y){
  }
  if(j===4&&n===4){
   if(!p.casting||age>=3)return
-  ring(u,v,21,9,G);ring(u,v,16,6,mint)
+  const k=Math.min(1,age*2)
+  ring(u,v,21*k,9*k,G);ring(u,v,16*k,6*k,mint)
+  for(let i=0;i<4;i++){
+   const angle=age*3+i*Math.PI/2
+   const X=u+Math.cos(angle)*20*k,Y=v+Math.sin(angle)*8*k-age*4
+   bevel(Math.round(X)-2,Math.round(Y)-8,5,8,G,P,D);box(X,Y-6,1,4,'#ae3432')
+  }
+  if(age>1.8)for(let k=-2;k<=2;k++)line(u+k*3,v,u+k*3,v-(age-1.8)*32,k%2?mint:P)
   for(let i=-2;i<=2;i++){
    const dy=(age*24+i*11+48)%48
    line(u+i*6,v-dy,u+i*6,v-dy-6,i%2?G:P)
@@ -90,9 +111,15 @@ function artEffect(p,x,y){
   return
  }
  if(t>1)return
- if(t<.16){ring(x,y-21,7*t*6,4,G,10);return}
+ if(t<.16){
+  if(j===3&&n===2){ring(u,v,14,5,ice);ring(x+(p.face===1?-11:11),y-46,5,5,P)}
+  else ring(x,y-21,7*t*6,4,G,10)
+  return
+ }
  if(j===1&&n===0){
-  const end=v-51+Math.min(1,h*1.7)*49
+  if(age<.16)return
+  const end=v-51+Math.min(1,(age-.16)/.08)*49
+  if(age>.30){burst(u,v-8,gold,(age-.30)/.14);return}
   for(let i=-2;i<=2;i++)line(u+i-3,end-14+Math.abs(i)*3,u+i,end-Math.abs(i),i===0?'#fffce0':i%2?gold:'#c84e26')
   burst(u,v-4,gold,(h-.51)*2)
  }else if(j===2&&n===2){
@@ -102,7 +129,12 @@ function artEffect(p,x,y){
   }
   line(x,y-18,u,v-17,P);line(x,y-15,u,v-14,ice);burst(u,v-16,ice,h)
  }else if(j===3&&n===2){
-  if(h<.67)bolt(u-5,v-79,u,v-9)
+  if(h<.74){
+   for(const offset of [-1,0,1])bolt(u-5+offset,v-79,u+offset,v-9)
+   line(u,v-40,u+12,v-33,ice);line(u+12,v-33,u+9,v-26,P)
+   line(u-2,v-26,u-14,v-16,violet)
+  }
+  for(const side of [-1,1])line(u,v-8,u+side*16,v-11,h>.7?violet:P)
   burst(u,v-11,violet,h);ring(u,v,16*h,5*h,ice)
  }else if(j===1){
   if(n===1){

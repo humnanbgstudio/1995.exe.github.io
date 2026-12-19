@@ -16,7 +16,7 @@ function piles(){
  return byTile.values()
 }
 function lootList(d,page=0){
- const rows=[...d.counts]
+ const rows=[...d.counts].sort(([a],[b])=>(catalog.get(canon(b))?.gear?.grade??-1)-(catalog.get(canon(a))?.gear?.grade??-1))
  const take=name=>walkTo(d.x,d.y,()=>send('take',{all:true,at:[d.x,d.y],name}),1)
  menu('내 전리품',['한 가지를 고르거나 모두 주우세요.'],[
  ['모두 줍기',()=>take(null)],...rows.slice(page*7,page*7+7).map(([name,n])=>[name+' × '+n,()=>take(name)]),
@@ -25,7 +25,7 @@ function lootList(d,page=0){
 function floorLoot(left,top){
  let hover=null
  for(const d of piles()){
-  const [x,y]=pos(d),a=x-left,b=y-top,rows=[...d.counts]
+  const [x,y]=pos(d),a=x-left,b=y-top,rows=[...d.counts].sort(([a],[b])=>(catalog.get(canon(b))?.gear?.grade??-1)-(catalog.get(canon(a))?.gear?.grade??-1))
   if(a<0||a>420||b<0||b>324)continue
   const crowded=s.players.some(p=>p.x===d.x&&p.y===d.y)||s.mobs.some(m=>m.x===d.x&&m.y===d.y)
   const hot=Math.abs(a-pointer.x)<23&&Math.abs(b-pointer.y-6)<14
@@ -34,6 +34,11 @@ function floorLoot(left,top){
    const item=catalog.get(canon(n))
    if(item&&traveler.groundItems.some(o=>o.groundSpriteId===item.groundSpriteId))traveler.drop(u,v+5,item)
    else{shade(u,y+1,7,3);icon(n,u,v)}
+   if(item?.gear?.grade>=2){
+    const col=rarity[item.gear.grade]
+    if((s.now*2|0)%2){box(u+6,v-9,5,1,col);box(u+8,v-11,1,5,P)}
+    if(!showNames&&!altNames)txt(u,v-14,n,col,11,true,true)
+   }
    if(q>1)txt(u+6,v+8,String(q),P,10,true,true)
   })
   if(rows.length>3)txt(x+19,y-15,'외 '+(rows.length-3),G,11,false,true)
@@ -218,7 +223,7 @@ function hud(){
   hotbar()
   return
  }
- button(441,4,194,59,()=>menu('능력치',['공격 '+me.power+' · 방어 '+me.armor,'마법 공격 '+me.magic+' · 회복 가산 '+me.healing,'회피 '+me.dodge+'% · 2초당 마력 +'+me.regen,'5초간 전투와 이동을 쉬면 마력 회복 2배','엽전 '+me.coin+'냥'],[['장비 확인',()=>tab=0]]))
+ button(441,4,194,59,()=>menu('능력치',['공격 '+me.power+' · 방어 '+me.armor,'마법 공격 '+me.magic+' · 회복 가산 '+me.healing,'회피 '+me.dodge+'% · 2초당 마력 +'+me.regen,'5초간 전투와 이동을 쉬면 마력 회복 2배','엽전 '+me.coin+'냥'],[['장비 확인',()=>cabinet(0)]]))
  chip(441,65,128,18,zones[me.z]+' '+me.x+','+me.y,()=>mini=!mini)
  chip(570,65,65,18,'지도 M',()=>atlas(),true)
  if(mini)radar()
@@ -228,7 +233,7 @@ function hud(){
  txt(449,185,a,'#762f1a')
  txt(449,203,b,B,11)
  button(441,167,194,47,mission)
- ;['가방 I','장비 S','기술 K','여정 Q'].forEach((t,i)=>chip(441+i*49,216,48,22,t,()=>{tab=[1,0,4,5][i]},tab===[1,0,4,5][i]))
+ ;['가방 I','장비 S','기술 K','여정 Q'].forEach((t,i)=>chip(441+i*49,216,48,22,t,()=>{tab=[1,0,4,5][i];if(i<2)cabinet(tab)},tab===[1,0,4,5][i]))
  bevel(441,239,194,204,'#d6c393','#fae2a8','#89592e')
  if(tab===1){
   const items=[...pack(me)],pages=Math.ceil(items.length/20);bagPage=Math.min(bagPage,pages-1)
@@ -253,7 +258,13 @@ function hud(){
   if(me.job)chip(446,410,184,25,'사부와 기술 목록',()=>school())
  }else if(tab===0){
   txt(450,259,'공격 '+me.power+(me.blade&&me.armed?' (+'+me.blade*3+')':'')+'  방어 '+me.armor,B)
-  me.slots.forEach((v,i)=>{
+  if(me.wear.some(Boolean)){
+   gearRows(0).slice(0,4).forEach((v,i)=>{
+    const r=city.gear[v?.key],y=268+i*32
+    if(r)icon(r.name,463,y+14)
+    chip(480,y,150,28,city.parts[i]+' · '+(r?r.name+(v.plus?' +'+v.plus:''):'—'),()=>cabinet(0,i))
+   })
+  }else me.slots.forEach((v,i)=>{
    const n=!i?weaponTitle(me):v?itemNames[v]:i===1?(me.gear&1?'토끼털 조끼':['평민복','중갑','경갑','도포','약포'][me.job]):'없음',y=269+39*i
    if(i?v:me.armed)icon(v?itemNames[v]:'목검',464,y+17)
    chip(482,y,146,31,['무기 X','갑옷 Z','머리 R'][i]+' · '+n,()=>v?itemDetail(itemNames[v]):key(['KeyX','KeyZ','KeyR'][i]))

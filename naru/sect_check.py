@@ -67,6 +67,9 @@ for j in range(1,5):
         assert out==r['name']+'!',(j,i,out)
         assert p['mp']==30-r['mp']+(4 if j==4 and i==23 else 0)
         assert w.view(p,now)['artFx'][0]==i
+        if j==1 and i==20:
+            assert m['hp']==900
+            w.tick(now+.25)
         if r['formula'].startswith(('공격력','마법 공격력')):assert m['hp']<900
         if j==1 and i==24:assert m['taunt']==p['id']
         if j==2 and i==21:assert p['x']==7

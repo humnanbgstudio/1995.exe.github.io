@@ -77,12 +77,12 @@ function limb(a,b,r,R,pal){
   }
  }
 }
-function sword(a,f,steel,rank=0,slot=0){
+function sword(a,f,steel,rank=0,slot=0,tier=0){
  const [x,y]=a.grip,angle=a.rotation*Math.PI/180
  const ax=f===1?-Math.cos(angle):f===0?-Math.cos(angle):Math.cos(angle)
  const ay=f===1?-Math.sin(angle):Math.sin(angle)
  const pixel=(t,n,col)=>dot(x+round(ax*t-ay*n),y+round(ay*t+ax*n),col)
- const length=slot===1?14:20
+ const length=tier?15+2*tier:slot===1?14:20
  for(let j=-4;j<=length;j++){
   const X=x+round(ax*j),Y=y+round(ay*j)
   box(X-1,Y-1,3,3,ink)
@@ -91,6 +91,16 @@ function sword(a,f,steel,rank=0,slot=0){
  for(let j=4;j<=length;j++){
   if(j<length-1)pixel(j,1,steel?'#71848b':'#955023')
   pixel(j,0,steel?'#e1e2cd':slot===1?'#a17747':'#e2a455')
+ }
+ if(tier){
+  const steel=['','#ebe4d3','#e7aa68','#92b2cc','#df6547','#d1ebef','#fbd678'][tier]
+  for(let j=5;j<=length;j++){
+   const center=tier===4?round(3*(j/length)**3):0
+   const radius=j===length?0:tier>=5&&j<length-2?2:1
+   for(let k=-radius-1;k<=radius+1;k++)pixel(j,k+center,Math.abs(k)>radius?ink:k===-radius?P:k<0?steel:k===0?'#798894':'#40485a')
+   if(tier===6&&j%4===0)pixel(j,0,G)
+  }
+  if(tier>=3)for(const side of [-1,1])for(let i=0;i<6;i++)pixel(3+Math.floor(i/3),side*i,steel)
  }
  for(let j=0;j<rank;j++)pixel(6+j*2,0,steel?G:P)
  for(let n=-3;n<=3;n++){
@@ -200,7 +210,8 @@ function draw(x,y,f,m={},parts=[]){
 
  c.save();c.translate(x,y)
  const a=villagePose(id,f,m),dx=delta[f][0],rear=f===3,q=dx&&id===2,near=f===1?1:0
- const [dress=0,,hair=0,d={},hat=0,job=0]=parts
+ const [dress=0,,hair=0,d={},hat=0,job=0,tiers=[]]=parts
+ const [blade=0,off=0,coat=0,helm=0]=tiers
  const swing=m.attack<440?Math.sin(m.attack*Math.PI/440):0
  if(job===2){
   for(const pt of [a.hip,a.neck,...a.shoulders,a.left,a.right]){
@@ -224,7 +235,15 @@ function draw(x,y,f,m={},parts=[]){
   }
   if(job===1){
    if([1,2,4].includes(skill))raise(a.left,skill===4?14:8,3)
-   if(skill===0||skill===6)raise(a.right,skill===6?10:6,2)
+   if(skill===6)raise(a.right,10,2)
+   if(skill===0){
+    const up=Math.min(1,time/.1),down=Math.min(1,Math.max(0,(time-.16)/.08))
+    const recovery=Math.min(1,Math.max(0,(time-.30)/.14))
+    const sign=dx|| (rear?1:-1)
+    a.right[0]=round(sign*(11+down*4*(1-recovery)))
+    a.right[1]=round(-19-14*up+19*down-5*recovery)
+    a.rotation=(f===1?-1:1)*(32-119*up+131*down-12*recovery)
+   }
   }else if(job===2){
    raise(a.left,skill===4?11:5,skill===1?6:2)
    raise(a.right,skill===3?8:2,skill===2?6:3)
@@ -262,12 +281,19 @@ function draw(x,y,f,m={},parts=[]){
   if(m.weapon&&job===2){
    const age=m.attack??Infinity
    const angle=(age<440?Math.min(1,Math.max(0,(age-(i?130:0))/205))*2.1-1.3:i?.7:-.6)
-   const xx=X+round(sign*12*Math.cos(angle)),yy=Y+round(12*Math.sin(angle))
+   const level=i?off*2:blade,len=level?10+level:12
+   const xx=X+round(sign*len*Math.cos(angle)),yy=Y+round(len*Math.sin(angle))
    line(X,Y,xx,yy,ink);line(X,Y-1,xx,yy-1,'#bdcfdf');line(X,Y-2,xx-sign,yy-2,'#718496')
    box(X+sign*3-1,Y-3,2,6,'#af7041')
+   if(level){
+    line(X,Y-2,xx,yy-1,level<3?'#baa97a':level<5?'#87d7e0':'#e2ccfb')
+    if(level>=3)line(X+sign*4,Y+1,xx-sign*3,yy+1,'#5068a5')
+    if(level>=5){line(xx,yy,xx-sign*4,yy-4,P);box(X-1,Y-5,3,2,G)}
+    if(level%2===0)line(X-sign,Y+2,X-sign*3,Y+6,'#a94148')
+   }
   }else if(!i&&m.weapon){
    if(job>=3){
-    const top=Y-(job===3?28:21)
+    const top=Y-(job===3?28:21)-(blade?blade-3:0)
     box(X-1,top,3,-top,ink);box(X,top,1,-top-1,'#ba8250')
     if(job===3){
      for(let j=-4;j<=4;j++)box(X+j,top-6+Math.abs(j),1,13-2*Math.abs(j),Math.abs(j)===4?ink:j<0?'#639ad8':'#374483')
@@ -276,15 +302,34 @@ function draw(x,y,f,m={},parts=[]){
      line(X,top,X+4,top-3,'#9e6734');box(X+3,top-3,2,6,'#c19453')
      box(X+2,top+2,4,8,P);box(X+3,top+3,1,5,'#9e3830')
     }
+    if(blade){
+     const hue=(job===3?['','#b48b62','#db5043','#4da38d','#90bcf2','#c275de','#f96836']:['','#81a179','#87be80','#5ecdc5','#f6eed9','#92cb88','#f0d18a'])[blade]
+     for(let i=1;i<blade;i++)box(X-1,top+8+i*2,3,1,hue)
+     if(blade>=3)for(const e of [-1,1]){
+      stick(X,top+5,X+e*6,top,hue)
+      if(blade>=5)stick(X+e*6,top,X+e*5,top-6,G)
+     }
+     oval(X,top,blade<3?3:4,blade%2?4:5,hue,P)
+     if(blade===6)box(X-1,top-8,3,3,G)
+    }
    }else if(!job&&m.slot===8)band(X,Y-2,4,[ink,'#562e20','#945633','#de9a5a'])
-   else sword(a,f,job===1||m.weapon===2,m.rank,job===1?2:m.slot)
+   else sword(a,f,job===1||m.weapon===2,m.rank,job===1?2:m.slot,blade)
   }
   if(i&&m.weapon&&job===1){
    for(let j=-8;j<=10;j++){
-    const r=7-Math.max(0,j-4)
+    const r=(off?4+off*2:7)-Math.max(0,j-4-(off===1?1:0))
     band(X,Y+j,r,j%5===0?armors[3]:dyes[3])
    }
    box(X-1,Y-7,3,15,'#bac3c3');box(X-6,Y-2,13,3,'#859397');disk(X,Y-1,3,3,ink);disk(X,Y-1,2,2,G)
+  }
+  if(i&&off&&m.weapon){
+   if(job===1){
+    for(const side of [-1,1])line(X,Y+7,X+side*(3+2*off),Y-2,G)
+    if(off>=2)bevel(X-3,Y-5,7,8,'#903e35',G,D)
+    if(off===3)for(const side of [-1,1])stick(X+side*6,Y-6,X+side*9,Y-11,G)
+   }
+   if(job===3){oval(X,Y-4,3+off,4+off,'#7854a2',G);box(X-1,Y-6,3,3,P)}
+   if(job===4){bevel(X-off-2,Y-12,5+2*off,12,off===3?'#387162':P,G,D);for(let j=0;j<off;j++)box(X-2,Y-10+j*3,5,1,off===3?P:'#9e3020')}
   }
   if(i&&job===4&&m.casting){box(X-2,Y-11,5,10,P);line(X,Y-10,X,Y-4,'#a03732');box(X-1,Y-8,3,1,B)}
   band(X,Y,2,[ink,heads.a,heads.f,heads.l]);band(X,Y+1,2,[ink,heads.a,heads.s,heads.f])
@@ -344,6 +389,27 @@ function draw(x,y,f,m={},parts=[]){
  if(job===2)for(let i=0;i<3;i++)line(n,b+3+i,n-(dx||1)*14,b+7+i+round(m.stride||0),dyes[1][i+1])
  if(job===4)line(n,b+1,u-4,belt,'#378565')
  bevel(u-w,belt-1,w*2+1,4,'#763e28','#ae6c40',ink)
+ if(coat){
+  const edge=[G,'#e3af76','#91b7d6','#d597ee','#f4d78d'][job]
+  const accent=[G,'#a64b39','#475885','#5c5384','#609883'][job]
+  const span=dx?4:6
+  for(const e of [-1,1]){
+   line(n+e*span,b+2,u+e*(span-2),belt,edge)
+   if(coat>=2){
+    for(let k=0;k<coat;k++)bevel(n+e*(span+1)-3,b+1+k*2,7,3,accent,edge,ink)
+    line(u+e*span,belt+2,u+e*(span+3),v+(job>=3?9:4),edge)
+   }
+   if(coat===3){
+    const end=u+e*(w+2)
+    for(let k=0;k<4;k++)bevel(end-2,belt+k*3,5,4,accent,edge,ink)
+    line(n+e*3,b+2,u,belt-2,G)
+   }
+  }
+  if(job===1)for(let k=0;k<coat;k++)for(let t=-1;t<=1;t++)bevel(u+t*4-2,b+5+k*3,5,4,'#566376','#bcc8ce',ink)
+  if(job===2)for(let k=0;k<coat;k++)line(n-2,b+5+k*2,n-10-dx*6,b+8+k*3,edge)
+  if(job>=3)for(let k=0;k<coat;k++)box(u-5,-7-k*2,11,1,k%2?accent:edge)
+  bevel(u-2,belt-1,5,4,edge,P,ink)
+ }
  if(!rear){
   const X=u+(dx?dx*3:2)
   for(let i=0;i<3;i++)line(X+i,belt,X+i-2,belt+6,[ink,'#a96136','#793e26'][i])
@@ -351,7 +417,8 @@ function draw(x,y,f,m={},parts=[]){
  if(dx)arm(near,false)
  else if(!rear){arm(1,false);arm(0,false)}
  if(f===1)palm(0)
- if(dx&&job===2)palm(1)
+ if(dx&&(job===2||off))palm(1)
+ if(dx&&off&&m.weapon)palm(0)
  box(n-2,b-1,5,3,heads.a);box(n-1,b,3,2,heads.s)
  if(m.wave){
   const X=a.shoulders[1][0],Y=b+2
@@ -412,7 +479,23 @@ function draw(x,y,f,m={},parts=[]){
  if(d.face&&!rear){
   for(const side of dx?[dx]:[-1,1])dot(n+side*(dx?3:2),top+7+(d.face%2),[0,ink,heads.a,heads.h,heads.f,heads.s][d.face])
  }
- if(hat){
+ if(helm){
+  const pal=job===1?[ink,'#2d3346','#586883','#b7c9da']:cloth
+  for(let y=-helm;y<=4;y++)band(n,top+y,Math.min(8,6+y),pal)
+  box(n-7,top+3,15,1,helm===1?pal[3]:G)
+  if(helm>=2){
+   for(const e of [-1,1]){
+    const x=n+e*7
+    if(job===1||job===2)box(x-1,top+4,2,rear?9:5,pal[2])
+    else line(x,top+3,x+e*3,top-2,G)
+   }
+   bevel(n+dx*3-2,top+1,5,4,pal[2],G,ink)
+  }
+  if(helm===3){
+   if(job===1)for(let i=0;i<4;i++)band(n-dx*i,top-3-i,2,dyes[3])
+   else for(const e of [-1,1])stick(n,top-1,n+e*5,top-5,job===2?'#89afdc':G)
+  }
+ }else if(hat){
   const colors=hat===7?[ink,'#364453','#77828b','#afc1c5']:[ink,'#52292b','#8d3c34','#bc6c4a']
   for(let j=-2;j<=4;j++)band(n,top+j,Math.min(7,5+j),colors)
   box(n-7,top+4,15,1,G);box(n-1,top+3,3,3,colors[1])
