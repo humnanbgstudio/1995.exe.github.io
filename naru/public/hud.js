@@ -27,9 +27,10 @@ function floorLoot(left,top){
  for(const d of piles()){
   const [x,y]=pos(d),a=x-left,b=y-top,rows=[...d.counts]
   if(a<0||a>420||b<0||b>324)continue
+  const crowded=s.players.some(p=>p.x===d.x&&p.y===d.y)||s.mobs.some(m=>m.x===d.x&&m.y===d.y)
   const hot=Math.abs(a-pointer.x)<23&&Math.abs(b-pointer.y-6)<14
   rows.slice(0,3).forEach(([n,q],i)=>{
-   const u=x+(i-(Math.min(3,rows.length)-1)/2)*14,v=y-(i===1?13:5)
+   const u=x+(crowded?14:0)+(i-(Math.min(3,rows.length)-1)/2)*14,v=y+(crowded?9:0)-(i===1?13:5)
    const item=catalog.get(canon(n))
    if(item&&traveler.groundItems.some(o=>o.groundSpriteId===item.groundSpriteId))traveler.drop(u,v+5,item)
    else{shade(u,y+1,7,3);icon(n,u,v)}
@@ -40,7 +41,7 @@ function floorLoot(left,top){
   if(hot)hover=[Math.min(342,Math.max(78,a)),b+18,rows.map(([n])=>n).join(' · ').slice(0,15)]
   else if(!altNames&&!showNames&&Math.abs(d.x-me.x)+Math.abs(d.y-me.y)<=1){
    const rare=rows.find(([n])=>catalog.get(canon(n))?.type==='장비')
-   txt(x,y+13,rare?.[0]||rows.find(([n])=>n!=='엽전')?.[0]||'엽전',rare?G:P,10,true,true)
+   txt(x,y+(crowded?20:13),rare?.[0]||rows.find(([n])=>n!=='엽전')?.[0]||'엽전',rare?G:P,10,true,true)
   }
   button(a-13,b-5,46,30,()=>lootList(d))
  }
@@ -154,9 +155,12 @@ function atlas(page=-1){
  ...order.slice(page*8,page*8+8).map(z=>[zones[z]+'  '+city.minimum[z]+'성 '+({6:'게시판',13:'들쥐 · 달조각',10:'주모',11:'철위 사부',12:'약선 사부',9:'화령 · 비연',17:'갈대심',0:'주모 연화'}[z]||''),()=>guideToZone(z)]),
  ['다음 지역',()=>atlas((page+1)%4)]])
 }
+function weaponTitle(p){
+ return !p.armed?'맨손':(p.slots[0]?itemNames[p.slots[0]]:'목검')+(p.blade?' +'+p.blade:'')
+}
 function objective(){
  if(me.death)return ['혼령 · 일행을 기다리세요','T 귀환  U 부적',0]
- if(!me.quest)return me.shard>=3?['주모 연화에게 전달','저문나루 · F 대화',0]:['달조각 '+me.shard+'/3 · 창고 쥐굴','들쥐 사냥 후 직접 줍기',13]
+ if(!me.quest)return me.shard>=3?['주모 연화에게 전달','저문나루 · F 대화',0]:['달조각 '+me.shard+'/3 · 창고 쥐굴','쥐 사냥 → 옆에서 , 줍기',13]
  if(me.lv<3)return ['3성까지 사냥','들쥐 · 창고 쥐굴',13]
  if(!me.job)return ['사문 선택 · J','마을에서 전직하세요',0]
  const place=teacherHome[masters[me.job]]
@@ -229,11 +233,11 @@ function hud(){
   })
   if(me.job)chip(446,410,184,25,'사부와 기술 목록',()=>school())
  }else if(tab===0){
-  txt(450,259,'공격 '+me.power+'  방어 '+me.armor,B)
+  txt(450,259,'공격 '+me.power+(me.blade&&me.armed?' (+'+me.blade*3+')':'')+'  방어 '+me.armor,B)
   me.slots.forEach((v,i)=>{
-   const n=itemNames[v]||'기본',y=269+39*i
-   if(v||!i)icon(v?n:'목검',464,y+17)
-   chip(482,y,146,31,['무기 X','갑옷 Z','머리 R'][i]+' · '+n,()=>v?itemDetail(n):key(['KeyX','KeyZ','KeyR'][i]))
+   const n=!i?weaponTitle(me):v?itemNames[v]:i===1?(me.gear&1?'토끼털 조끼':'평민복'):'없음',y=269+39*i
+   if(i?v:me.armed)icon(v?itemNames[v]:'목검',464,y+17)
+   chip(482,y,146,31,['무기 X','갑옷 Z','머리 R'][i]+' · '+n,()=>v?itemDetail(itemNames[v]):key(['KeyX','KeyZ','KeyR'][i]))
   })
   chip(448,400,179,28,'무기 들기 · 내리기 W',()=>key('KeyW'))
  }else{

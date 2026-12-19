@@ -104,7 +104,7 @@ function stats(){
  txt(535,276,'B 닫기',B,12,true)
  }else{
  box(444,80,182,205,'#d4c198')
- const lines=tab===1?['공격 '+p.power+'  방어 '+p.armor+'  강화 +'+p.blade,'약초 '+p.pot+' [E]  달조각 '+p.shard,'─ 장비 순환 · 해제 ─',...['X 무기','Z 옷','R 머리'].map((v,i)=>v+'  '+(!i&&!p.armed?'맨손':itemNames[p.slots[i]])),...[[1,2,8],[3,4,5],[6,7]].map(ids=>ids.filter(n=>p.owned.includes(n)).map(n=>itemNames[n]).join(' ')||'·'),'C 공방  '+['조끼','매듭','옥'].filter((v,i)=>p.gear&(1<<i)).join(' '),...[[0,1],[2,3,4]].map(ids=>ids.map(i=>materials[i]+' '+p.bag[i]).join(' '))]:['방향키 이동  Shift 회전','A 검격　1 월광술','2 꽃바람　3 비기',', 줍기　Shift+, 모두','F 대화　E 약초','T 이동 · 귀환','G 파티　Shift+G 탈퇴','J 전직　C 제작',', 줍기 H 인사 V 손짓','Enter 말하기　M 소리','F2 별명　Esc 닫기','K 기술 L 재료 P 약 Y 성장']
+ const lines=tab===1?['공격 '+p.power+'  방어 '+p.armor+'  강화 +'+p.blade,'약초 '+p.pot+' [E]  달조각 '+p.shard,'─ 장비 순환 · 해제 ─',...['X 무기','Z 옷','R 머리'].map((v,i)=>v+'  '+(!i?weaponTitle(p):itemNames[p.slots[i]])),...[[1,2,8],[3,4,5],[6,7]].map(ids=>ids.filter(n=>p.owned.includes(n)).map(n=>itemNames[n]).join(' ')||'·'),'C 공방  '+['조끼','매듭','옥'].filter((v,i)=>p.gear&(1<<i)).join(' '),...[[0,1],[2,3,4]].map(ids=>ids.map(i=>materials[i]+' '+p.bag[i]).join(' '))]:['방향키 이동  Shift 회전','A 검격　1 월광술','2 꽃바람　3 비기',', 줍기　Shift+, 모두','F 대화　E 약초','T 이동 · 귀환','G 파티　Shift+G 탈퇴','J 전직　C 제작',', 줍기 H 인사 V 손짓','Enter 말하기　M 소리','F2 별명　Esc 닫기','K 기술 L 재료 P 약 Y 성장']
  lines.forEach((t,i)=>txt(451,95+i*16,t))
  }
  guide(p)
@@ -178,7 +178,7 @@ function talk(i){
  me.quest?[performance.now()<rewardUntil?'덕분에 오늘 밤 등불을 밝힐 수 있겠소.':'어서 오시오. 오늘도 들판에 나가시는가?']:
  [me.shard>=3?'오, 달조각을 모두 모아 왔구나!':me.shard?'아직 달조각이 '+(3-me.shard)+'개 모자라는구먼.':'창고쥐굴에서 달조각 세 개를 구해 주겠소?',
  '세 개를 건네면 30냥을 드리리다.'],
- ['약초 한 뿌리로 체력을 30 회복한다오.'],['단단한 검일수록 큰 피해를 주지.','세 번까지 벼려 주겠네.'],
+ ['약초 한 뿌리로 체력을 30 회복한다오.'],[weaponTitle(me)+' · '+me.coin+'냥',me.blade>=3?'최고 단계':me.armed?'공격 '+me.power+' → '+(me.power+3)+' · 강화비 20냥':'W로 먼저 무기를 드세요.'],
  ['검은 눈앞 한 칸, 월광술은 네 칸까지 닿지.','Shift를 누르고 방향을 돌려 보게.'],
  ['달 밝은 밤에 강 건너 사라진 뱃사공…','그가 남긴 것이 달조각이라 하더군.'],
  ['동쪽 길로 나가면 달빛들판이오.','돌아오려면 서쪽으로 오시오.']][i],
@@ -313,7 +313,17 @@ function update(data){
  if(me.job!==old.job&&me.job)add('사부 · '+s.npcs[masters[me.job]][2]+'  F 대화 · K 기술','#145050')
  if(me.invite&&!old.invite)add(me.invite.name+'님의 파티 초대 · G로 확인','#863622')
  if(data.party.length!==s.party.length)add(me.leader?'일행 '+data.party.length+'명 · 10칸 내 기여 시 분배':'파티가 종료되었습니다.','#13564b')
- if(me.earned>old.earned)add('경험 +'+(me.earned-old.earned),'#185446',1)
+ if(me.gift&&me.gift[0]!==old.gift?.[0])add(me.gift[1]+' → 약초 +1 · E 복용','#175133')
+ for(const q of data.party){
+  if(q.id===me.id)continue
+  const prev=s.party.find(a=>a.id===q.id)
+  if(!q.hp&&prev?.hp!==0)add(q.name+' 혼령 · '+zones[q.z]+' · T로 귀환 가능','#9d2219')
+  else if(q.hp&&q.hp*4<=55+5*q.lv&&(!prev||prev.hp*4>55+5*q.lv))add(q.name+' 위기 · G로 약초 전달','#a0291a')
+ }
+ if(me.earned>old.earned){
+  const share=me.share
+  add('경험 +'+(me.earned-old.earned)+(share?' · '+share[3]+'인 · 내 몫 '+share[2]+'냥'+(me.autoLoot?' 자동 획득':' 바닥') :''),'#185446',1)
+ }
  }
  track(data,old)
  if(data.city)setupCity(data.city)
@@ -323,7 +333,8 @@ function update(data){
  while(line){let k=1;c.font='12px neo';while(k<=line.length&&c.measureText(line.slice(0,k)).width<398)k++;add(line.slice(0,k-1),'#263651',3);line=line.slice(k-1)}
  seen=at
  }
- if(s.notice)add(s.notice,'#7b2010')
+ if(old&&me.blade>old.blade)menu('강화 성공',[weaponTitle(old)+' → '+weaponTitle(me),'공격력 '+old.power+' → '+me.power,'20냥 사용 · 잔액 '+me.coin+'냥'],[['장비 확인',()=>{tab=0}]])
+ else if(s.notice)add(s.notice,'#7b2010')
 }
 let disconnected=false
 async function poll(){

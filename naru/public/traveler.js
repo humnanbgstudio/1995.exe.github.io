@@ -25,7 +25,7 @@ function anchors(kind,f,m={}){
   const times=[0,80,160,220,320,440],u=(age-times[p])/(times[p+1]-times[p])
   return values[p]+(values[p+1]-values[p])*u
  }
- const push=curve([0,-3,5,5,3,0])-pull+reach*4
+ const push=curve([0,-4,6,6,2,0])-pull+reach*4
  const bob=round(weight+reach*10+pull*.55+curve([0,1,1,1,2,0]))
  const hip=[round((side?0:lateral*stride)+dx*push*.3),-d.hips+round(bob*.6)]
  const spine=round(dx*push+(side?dx:0)+stride*(side?1:-1)+(m.turn||0))
@@ -43,11 +43,11 @@ function anchors(kind,f,m={}){
   let hx=spine+(side?sign*2+dx*(3-step*4):offset*(d.shoulder+2))
   let hy=-d.waist+2+bob+step*(side?1:-2)+(i?0:-1)
   if(!i){
-   hx+=dx*(2+reach*4+curve([0,-10,4,4,3,0]))
+   hx+=dx*(2+reach*4+curve([0,-10,6,6,2,0]))
    hy+=curve([0,-11,side?2:dy*5,side?2:dy*5,5,0])+reach*5
    if(!side)hx+=lateral*curve([0,-2,4,4,7,0])
   }else{
-   hx-=dx*(reach+curve([0,-3,5,5,3,0]))
+   hx-=dx*(reach+curve([0,-4,6,6,2,0]))
    hy-=curve([0,2,3,3,1,0])+3*reach
   }
   hands.push([round(hx),round(hy)])
@@ -77,20 +77,22 @@ function limb(a,b,r,R,pal){
   }
  }
 }
-function sword(a,f,steel){
+function sword(a,f,steel,rank=0,slot=0){
  const [x,y]=a.grip,angle=a.rotation*Math.PI/180
  const ax=f===1?-Math.cos(angle):f===0?-Math.cos(angle):Math.cos(angle)
  const ay=f===1?-Math.sin(angle):Math.sin(angle)
  const pixel=(t,n,col)=>dot(x+round(ax*t-ay*n),y+round(ay*t+ax*n),col)
- for(let j=-4;j<=20;j++){
+ const length=slot===1?14:20
+ for(let j=-4;j<=length;j++){
   const X=x+round(ax*j),Y=y+round(ay*j)
   box(X-1,Y-1,3,3,ink)
  }
  for(let j=-4;j<3;j++)pixel(j,0,j%2?'#834321':'#ba733b')
- for(let j=4;j<=20;j++){
-  if(j<19)pixel(j,1,steel?'#71848b':'#955023')
-  pixel(j,0,steel?'#e1e2cd':'#e2a455')
+ for(let j=4;j<=length;j++){
+  if(j<length-1)pixel(j,1,steel?'#71848b':'#955023')
+  pixel(j,0,steel?'#e1e2cd':slot===1?'#a17747':'#e2a455')
  }
+ for(let j=0;j<rank;j++)pixel(6+j*2,0,steel?G:P)
  for(let n=-3;n<=3;n++){
   pixel(2,n,ink);pixel(3,n,ink);pixel(4,n,ink)
  }
@@ -159,7 +161,7 @@ xhhhjjhhjjhhhhx
 .....xhhhhx....`]
 function walk65(step,t,elapsed){
  const n=(step%2?0:3)+Math.min(2,Math.floor(t*3))
- const k=Math.max(0,Math.min(1,(226-elapsed)/68))
+ const k=Math.max(0,Math.min(1,(200-elapsed)/54))
  return {stride:[1,.48,-.14,-1,-.48,.14][n]*k,weight:[1,0,-1,1,0,-1][n]*k,
   lift:[0,1,.64,0,-1,-.64][n]*k,sway:[0,1,1,0,-1,-1][n]*k,
   lag:[-1,1,2,1,-1,-2][n]*k}
@@ -224,7 +226,8 @@ function draw(x,y,f,m={},parts=[]){
   if(!i&&m.weapon){
    if(job===3){box(X-1,Y-19,3,31,D);box(X,Y-18,1,30,'#b3744d');disk(X,Y-19,3,4,D);disk(X,Y-19,2,3,'#94b3bd')}
    else if(job===4){for(let j=-7;j<=7;j++)line(X,Y,X+j,Y-10+Math.floor(j*j/13),j%3?'#e6d8ab':'#936443')}
-   else sword(a,f,m.weapon===2)
+   else if(m.slot===8){band(X,Y-2,4,[ink,'#562e20','#945633','#de9a5a'])}
+   else sword(a,f,m.weapon===2,m.rank,m.slot)
   }
   if(i&&m.weapon&&job===1){disk(X,Y,6,8,D);disk(X,Y,5,7,'#875534');box(X-4,Y-1,9,2,G);box(X-1,Y-3,3,6,G)}
   if(i&&m.weapon&&job===2)sword({...a,grip:a.left,rotation:dx?a.rotation+26:46},dx?f:f===0?2:1,true)

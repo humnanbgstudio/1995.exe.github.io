@@ -7,7 +7,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  import server
  srv=server.ThreadingHTTPServer(('127.0.0.1',0),server.Handler)
  threading.Thread(target=srv.serve_forever,daemon=True).start()
- b=w.chromium.launch(channel='chrome')
+ b=w.chromium.launch(channel='chrome',args=['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
  errors=[]
  import secrets
  password=secrets.token_urlsafe(16)
@@ -36,10 +36,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  p,q=client('naru'),client('maru')
  def key(page,*keys):
   for k in keys:page.keyboard.press(k);page.wait_for_timeout(185)
- key(p,'ArrowDown')
+ key(p,'ArrowRight','ArrowDown')
  q.wait_for_function("s.players.some(v=>v.name==='naru'&&v.y===8)")
  key(q,'ArrowLeft')
- p.wait_for_function("s.players.some(v=>v.name==='maru'&&v.x===5)")
+ p.wait_for_function("s.players.some(v=>v.name==='maru'&&v.x===6)")
  key(p,'g','1');p.fill('main>input:first-of-type','maru');key(p,'Enter')
  key(q,'g','1')
  p.wait_for_function('s.party.length===2')
@@ -54,9 +54,18 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
   dog.update(x=2,y=7,hp=28)
   world.winnings=lambda k:['가죽장갑','송곳니']
  key(p,'t','1');key(q,'t','1')
- for page in (p,q):key(page,'Shift+ArrowRight')
+ assert p.evaluate('[me.x,me.y]')!=q.evaluate('[me.x,me.y]')
+ key(q,'ArrowRight')
+ key(p,'g','2','1')
+ q.wait_for_function('me.pot===5')
+ key(q,'g','1','1')
+ p.wait_for_function('me.pot===4')
+ key(p,'Shift+ArrowRight')
+ key(q,'Shift+ArrowUp')
+ print('PASS distinct landing tiles and herb exchange')
  key(q,'1')
  p.wait_for_function('s.mobs.find(m=>m.id===3).hp===14')
+ p.wait_for_function("s.players.some(v=>v.name==='maru'&&v.aim===3&&v.atk>0&&v.face===3)")
  key(p,'1')
  q.wait_for_function('me.earned===6')
  assert p.evaluate('me.earned===6&&s.drops.length===1')
@@ -71,7 +80,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  with server.lock:
   a.update(hp=12)
   buddy.update(job=4,lv=60,arts=list(range(11)),credit=0)
- key(q,'3')
+ q.wait_for_function("s.party.some(v=>v.name==='naru'&&v.hp===12)")
+ key(q,'Escape','3')
  p.wait_for_function('me.hp===40')
  def solo_strike():
   with server.lock:dog.update(x=2,y=7,hp=1,next=time.monotonic()+300)
@@ -96,6 +106,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
   a.update(hp=1)
   world.damage(list(server.users)[0],a,100,time.monotonic())
  p.wait_for_function('!!me.death')
+ q.wait_for_function("s.players.some(v=>v.name==='naru'&&v.death&&v.hp===0)")
  key(p,'a',',')
  assert not a['hp'] and a['shard']==1
  key(q,'k','6')

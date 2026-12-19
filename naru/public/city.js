@@ -52,7 +52,8 @@ function district(z){
  }
  return layer(W,H,()=>{
   seed=z*879
-  if(z>=24)return undercroft(z)
+  if(z===25)return undercroft(z)
+  if(z===24)return grainStore(z)
   if(z===13)return grainStore(z)
   const room=[10,11,12].includes(z),cave=[13,14].includes(z)
   box(0,0,W,H,room?'#281b22':cave?'#433437':'#b28a58')

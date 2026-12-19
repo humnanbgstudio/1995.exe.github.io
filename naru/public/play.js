@@ -143,7 +143,7 @@ const play=(()=>{
   txt(535,216,'R '+itemNames[p.slots[2]],B,12,true);button(510,186,52,30,()=>key('KeyR'))
   actor(535,183,0,0,parts)
   txt(451,150,'Z 의상',B,12);txt(451,167,outfits[parts[0]],B,12)
-  txt(581,150,'X 무기',B,12);txt(581,184,p.armed&&p.job?['','검·방패','쌍검','지팡이','부채'][p.job]:weapons[parts[1]],B,12)
+  txt(581,150,'X 무기',B,12);txt(581,184,weaponTitle(p),B,12)
   button(450,137,55,43,()=>key('KeyZ'));button(574,138,49,52,()=>key('KeyX'))
  }
  function player(x,y,p,f,t,dt,active,pose,age,ms){
@@ -172,9 +172,10 @@ const play=(()=>{
    x-=dx*2;y-=dy*2;c.filter='brightness(1.4)'
   }
   const elapsed=ms-(moving.get(p.id)?.at??-1000)
-  const take=pose==='take'?Math.max(0,Math.min(1,age/.11,(.4-age)/.13)):pose==='bow'?.75:em==='8'?1:0
+  const take=pose==='take'?Math.max(0,Math.min(1,age/.13,(.42-age)/.16)):pose==='bow'?.75:em==='8'?1:0
   traveler.draw(x,y,f,{
-   ...traveler.walk(odd,t,elapsed),weapon:parts[1]===3?2:parts[1]?1:0,
+   ...traveler.walk(odd,t,elapsed),weapon:p.armed?(p.slots[0]===2?2:1):0,
+   rank:p.blade,slot:p.slots[0],
    attack:active?dt:Infinity,take,wave:a===18?1:a===19?-1:0,
    hurt:Math.max(0,1-Math.abs(hurt-45)/80)*3
   },parts);c.restore()
@@ -196,7 +197,7 @@ const play=(()=>{
   c.save();const lunge=Math.max(0,1-(s.now-m.attack)/.25)
   const scale=m.k>=5?1:1.25
   const collapse=fallen?Math.min(3,1+Math.floor((dt-265)/66)):0
-  c.translate(x+(hit?-3*d:0)+Math.round(d*lunge*4),y);c.scale(d*scale,scale*(1-collapse*.23))
+  c.translate(x+(hit?-4*d:0)+Math.round(d*lunge*4),y+(fallen?1:hit?-2:0));c.scale(d*scale,scale*(1-collapse*.23))
   if(hit&&dt<264)c.filter='brightness(1.55)'
   if(m.k>=5)predator(m.k===6,a,m,ms)
   else stamp('animals',collapse===3?5:fallen?4:a,m.k===3?1:0,0,0)

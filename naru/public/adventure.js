@@ -13,12 +13,14 @@ function groupMenu(){
  [['수락',()=>send('accept',{id:i.from})],['거절',()=>send('decline')]])
  const opts=[]
  if(!me.leader||me.id===me.leader&&s.party.length<4)opts.push(['별명으로 초대',()=>write('invite')])
+ if(me.leader)opts.push(['약초 건네기 · '+me.pot+'개',()=>menu('약초 한 개 전달',['두 칸 안의 일행을 선택하세요.'],
+  [...s.party.filter(q=>q.id!==me.id).map(q=>[q.name+' · '+zones[q.z]+' · 체력 '+q.hp,()=>send('herb',{id:q.id})]),['취소',()=>{}]])])
  if(me.leader===me.id)opts.push(['파티장 위임',()=>menu('새 파티장',[],s.party.slice(1).map(v=>[v.name,()=>send('pass',{id:v.id})]))])
  if(me.leader)opts.push(['파티 탈퇴  Shift+G',()=>send('leave')])
  opts.push(['닫기',()=>{}])
  menu('일행  '+(s.party.length||1)+' / 4',[
  ...s.party.map((p,i)=>(i?'　':'★')+p.name+' · '+jobs[p.job]+' · '+p.lv+'성 · '+zones[p.z]+' '+p.x+','+p.y+' MP'+p.mp),
- '처치 지점 10칸 · 최근 20초 기여자 분배','재료와 전리품은 각자 받아요.'],opts)
+ '처치 지점 10칸 · 최근 20초 기여자 분배','2인 경험·돈 각 67.5% · 각자 전리품'],opts)
 }
 function adventureKey(k,shift){
  if(k==='KeyG'){
@@ -61,12 +63,13 @@ function roster(){
  }
  s.party.forEach((p,i)=>{
  const y=(me.invite?62:27)+i*26
- box(6,y,178,25,'#241819da')
+ const danger=p.hp*4<=55+p.lv*5
+ box(6,y,178,25,danger?'#801e1bf5':'#241819da')
  box(8,y+16,174,6,'#4c3832')
  box(8,y+16,Math.floor(174*p.hp/(55+p.lv*5)),3,'#76d590')
  box(8,y+20,Math.floor(174*p.mp/30),2,'#6eaafa')
  txt(10,y+12,(i?'·':'★')+p.name,i?P:G)
- txt(92,y+12,jobs[p.job]+' '+p.lv,G);txt(147,y+12,p.z===me.z?String(p.hp):'타지','#99efdb')
+ txt(98,y+12,p.z!==me.z?zones[p.z]:!p.hp?'혼령':(danger?'위기 ':'체력 ')+p.hp,danger?'#fff19e':'#99efdb')
  })
 }
 

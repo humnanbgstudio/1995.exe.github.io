@@ -72,7 +72,7 @@ function streets(z){
   for(const x of [142,660]){
    streetTree(z,x,202,false);streetTree(z,x-34,415,true)
    prop(z,x,222,()=>{for(let i of [-19,15])wood(i,-10,4,10);wood(-23,-14,46,8)})
-   prop(z,x,355,()=>stall(0,0),152)
+   if(x<300)prop(z,x,355,()=>stall(0,0),152)
    prop(z,x+48,369,()=>{crate(0,-5);for(let i=0;i<18;i++)disk(rand(20)-10,-24-rand(5),3,3,pick(['#eb9c33','#b04027','#7d9a35']))})
   }
   for(let x of [316,494])for(let y of [242,375]){
@@ -82,17 +82,25 @@ function streets(z){
  }else if(z===7){
   for(const x of [309,518]){
    prop(z,x,231,rack)
-   prop(z,x,366,()=>{for(let j=0;j<3;j++)for(let i=0;i<5-j;i++){
+   if(x<400)prop(z,x,366,()=>{for(let j=0;j<3;j++)for(let i=0;i<5-j;i++){
     const u=i*10-22+5*j,v=-j*8
     wood(u,v-12,10,14);disk(u+5,v-2,5,4,D);disk(u+5,v-2,4,3,'#cf985e');dot(u+5,v-2,B)
    }})
   }
+  prop(z,504,349,()=>{
+   crate(16,-4,true)
+   for(let j=0;j<38;j++)disk(rand(39)-27,-rand(14),4,3,pick(['#33242b','#4a393c','#211d23']))
+   line(-23,-17,-10,-8,'#bdc2ac');line(-21,-19,-25,-13,G)
+  })
   prop(z,593,222,anvil)
   prop(z,213,355,()=>{wood(-30,-23,60,18);for(let i=0;i<32;i++){let x=rand(51)-25,y=-22-rand(11);disk(x,y,5,4,D);disk(x,y-1,4,3,pick(['#686272','#827880','#48434d']));box(x-2,y-3,3,1,'#bdac91')}
    for(let x of [-19,18]){disk(x,-8,11,10,D);disk(x,-8,9,8,'#9c6439');disk(x,-8,6,6,B);disk(x,-8,2,2,G)}
    wood(28,-17,18,4)})
   prop(z,209,235,()=>{crate(-12,-3);sack(12,0)})
-  for(let i=0;i<5;i++)prop(z,67+168*i,452,()=>{crate(0,-3);jar(17,0,7)})
+  prop(z,106,451,()=>{crate(0,0,true);jar(19,0,8)})
+  prop(z,644,447,()=>{wood(-32,-28,63,29);wood(-28,-49,6,23);wood(21,-49,6,23)
+   for(let j=0;j<9;j++)wood(-37+j,-56+j,75-j*2,3)
+   box(-12,-25,20,26,D);jar(27,0,7)})
  }else if(z>=10&&z<=12){
   for(let x of [264,541])prop(z,x,201,()=>{
    wood(-21,-58,42,54)
@@ -101,12 +109,14 @@ function streets(z){
     wood(-21,-9-j*17,43,4)
    }
   })
+  if(z===10)prop(z,282,375,()=>{wood(-27,-16,56,17);jar(12,-18,8);jar(-14,-17,6);sack(24,2)})
   if(z===11)prop(z,451,278,anvil)
   if(z===12)for(let x of [257,552])prop(z,x,371,()=>{wood(-16,-50,33,5);for(let i of [-12,0,12])icon('약초',i,-38)})
  }
 }
 function grainStore(z){
- seed=371
+ const inner=z===24
+ seed=inner?715:371
  box(0,0,W,H,'#362128')
  for(let y=65;y<494;y+=13){
   for(let x=-rand(100);x<W;x+=103){
@@ -124,10 +134,28 @@ function grainStore(z){
  for(let x=0;x<W;x+=109){wood(x,0,12,86);if(x%218===0)lamp(x+5,56)}
  for(let i of [5,77])wood(0,i,W,7)
  for(let x of [0,780])for(let y of [80,312])wood(x,y,31,172)
- for(let x=45;x<780;x+=75)prop(z,x,86,()=>{crate(-15,-8);sack(10,-12);sack(-2,0)})
+ for(let x of (inner?[83,151,265,534,597,692]:[85,212,282,507,682])){
+  prop(z,x,86,()=>{crate(-15,-8,inner);sack(10,-12);if(x%2)sack(-2,0)})
+ }
+ for(const [x,y] of (inner?[[235,230],[467,323],[590,155]]:[[91,207],[320,331],[646,264]])){
+  disk(x,y,9,6,D);disk(x,y+2,13,3,'#482729')
+  for(let j=0;j<36;j++)box(x+rand(46)-23,y+rand(14),2,1,pick(['#d99a46','#d7bc79']))
+ }
+ if(inner){
+  box(0,0,W,H,'#23162766')
+  for(const [x,y] of [[287,146],[513,381],[132,251],[467,255]]){
+   for(let r=5;r>0;r--)disk(x,y,r*17,r*10,'#ffbb5515')
+   prop(z,x,y,()=>{wood(-4,-37,9,38);lamp(0,-28)})
+  }
+ }else{
+  for(let x of [100,354,640])for(let i=0;i<88;i++)box(x-i,86+i,54,1,'#ffe69d29')
+ }
  for(let x=1;x<=27;x++)for(let y=3;y<=17;y++)if(!walkable[z].has(x*100+y)){
   prop(z,14+x*28,22+y*27,()=>{
-   if(x===9||x===19){
+   if(inner){
+    if(x===9||x===18||x===13)crate(0,0,y%3!==0)
+    else {sack(-7,-9);sack(7,-8);if((x+y)%2)sack(0,0)}
+   }else if(x===9||x===19){
     wood(-13,-39,26,40);wood(-14,-37,28,5);wood(-14,-8,28,6)
     if((x+y)%7===0)lamp(0,-29)
    }else if(x===5&&y===12){
@@ -138,6 +166,7 @@ function grainStore(z){
   })
  }
  for(let x of [159,456,684])prop(z,x,501,()=>{crate(-17,-2);crate(10,0,true);sack(-6,-19)})
+ if(inner)prop(z,406,80,()=>{wood(-32,-20,64,21);lamp(-27,-16);lamp(26,-16)})
  for(let i=0;i<7;i++)bevel(377+i,466-i*5,58-2*i,6,'#58342b','#c69160',D)
 }
 // Non-blocking local scenery actors. Only server residents handle quests and trade.

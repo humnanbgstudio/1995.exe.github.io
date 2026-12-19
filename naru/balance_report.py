@@ -1,0 +1,58 @@
+"""Export level and spawn projections from the runtime rules. Never edits balance.json."""
+import csv
+from math import ceil
+from pathlib import Path
+import sys
+
+from public import world as w
+
+NAMES = '산토끼 불여우 그늘박쥐 들쥐 월식왕 들개 멧돼지 물뱀 수달 물귀신 숯도깨비 불씨귀 가마지기'.split()
+SPACING = 1.12
+SEARCH = 6.0
+
+def project(m, lv, size):
+    # A plain armed character. First swing hits at 160ms.
+    actor = dict(lv=lv, slots=[0,0,0], gear=0, blade=0, armed=True, bosses=[], job=0)
+    damage = w.stats(actor)['power']
+    swings = ceil(m['maxhp'] / (damage * size))
+    duration = .16 + (swings - 1) * SPACING
+    xp, coins = w.reward(m, actor, size)
+    return duration, xp, coins
+
+def rows():
+    mobs = [m for m in w.mobs if m['k'] not in (4,9,11,12) and m['rat']!='거대쥐']
+    elapsed = [0.,0.]
+    for row in w.table[1:]:
+        lv = row['level']
+        # Closed circuit in a single accessible area. No extrapolated enemies.
+        zone = 13 if lv<3 else 24 if lv<6 else 25 if lv<10 else 5
+        targets = [m for m in mobs if m['z']==zone]
+        record = [lv,row['nextXP'],row['normalXP'],row['hoursToReach'],w.districts[zone]]
+        for size in [1,2]:
+            hits, xp, coins = map(sum,zip(*(project(m,lv,size) for m in targets)))
+            circuit = max(hits+SEARCH*len(targets),max(w.respawn_delay(m) for m in targets)+hits/len(targets))
+            rate = xp*3600/circuit
+            cash = coins*3600/circuit
+            record.extend([round(hits/len(targets),2), round(circuit/len(targets),2),
+                           round(rate,1), round(cash,1), round(cash/20,2),round(elapsed[size-1],3)])
+            elapsed[size-1] += row['nextXP']/rate
+        yield record
+
+def rewards():
+    for m in w.mobs:
+        lv=m['lv']
+        yield [m['id'],w.districts[m['z']],m['rat'] or NAMES[m['k']],lv,m['maxhp'],w.respawn_delay(m),
+               *sum((list(w.reward(m,{'lv':lv},n)) for n in [1,2,3,4]),[])]
+
+if __name__=='__main__':
+    folder=Path(sys.argv[1])
+    folder.mkdir(exist_ok=True,parents=True)
+    for name,header,data in [
+        ('성장',['성','다음 필요XP','표준XP','원본 누적시간(h)','순환 지역']+
+         [mode+col for mode in ('혼자 ','2인 각자 ') for col in ('전투초','탐색포함초','XP/h','냥/h','20냥 비용배수/h','누적시간(h)')],rows()),
+        ('몬스터',['ID','지역','종류','성','초기HP','리스폰초']+
+         [str(n)+'인 개인 '+metric for n in range(1,5) for metric in ['동레벨XP','냥']],rewards())]:
+        with (folder/(name+'.csv')).open('w',encoding='utf-8-sig',newline='') as out:
+            writer=csv.writer(out)
+            writer.writerow(header)
+            writer.writerows(data)

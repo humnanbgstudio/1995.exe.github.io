@@ -179,7 +179,7 @@ function track(data,old){
  const o=moving.get(p.id)||{at:-1000,duration:1,x:0,y:0}
  if(p.x!==q.x||p.y!==q.y){
  const [x,y]=tween(q,ms)
- Object.assign(o,{x,y,at:ms,duration:p.k!=null?185:158})
+ Object.assign(o,{x,y,at:ms,duration:p.k!=null?185:146})
  if(p.id===me.id)tone((p.x+p.y)%2?115:135,51,.071,.022)
  }
  if(p.lv>q.lv)o.level=ms
@@ -269,7 +269,7 @@ function field(ms){
    const [u,v]=pos(q)
    return v<entry.foot&&v>entry.foot-(entry.scenery.height>100?80:32)&&Math.abs(u-entry.x-entry.scenery.width/2)<entry.scenery.width*.35
   })
-  c.globalAlpha=overlaps?.42:1;c.drawImage(entry.scenery,entry.x,entry.y);c.globalAlpha=1;continue
+  c.globalAlpha=overlaps?.22:1;c.drawImage(entry.scenery,entry.x,entry.y);c.globalAlpha=1;continue
  }
  const {p,point}=entry
  let [x,y,t]=point
@@ -304,8 +304,12 @@ function field(ms){
  if(p.death){
   const elapsed=60-(p.death[3]-Date.now()/1000)
   c.save();c.translate(x,y)
-  if(elapsed<.65)c.rotate(1.5*Math.min(1,elapsed*3))
-  else{c.globalAlpha=.68;c.filter='grayscale(1) sepia(1) hue-rotate(150deg) brightness(1.55)';c.translate(0,-4+Math.round(Math.sin(ms/250)*2))}
+  if(elapsed<.65){
+   const stage=Math.max(0,Math.min(4,Math.floor(elapsed*10)))
+   c.translate(0,-stage);c.rotate([0,.17,.55,1.11,1.5][stage])
+  }
+  else{disk(0,-2,11,3,'#7ae2ed');disk(0,-2,8,2,'#40547a')
+   c.globalAlpha=.78;c.filter='grayscale(1) sepia(1) hue-rotate(150deg) brightness(1.55)';c.translate(0,-4+Math.round(Math.sin(ms/250)*2))}
   play.player(0,0,p,face,t,dt,false,'',0,ms);c.restore()
  }else play.player(x,y,p,face,t,dt,active,pose,age,ms)
  if(p.spell&&active){
@@ -320,7 +324,7 @@ function field(ms){
  let ny=y-50
  while(names.some(([u,v])=>Math.abs(x-u)<46&&Math.abs(ny-v)<13))ny-=13
  names.push([x,ny]);avoid.push([x-left-25,ny-top-12,x-left+25,ny-top])
- if(!focus||Math.abs(focus.x-p.x)>1||Math.abs(focus.y-p.y)>2)txt(x,ny,(p.death?'혼령 ':p.casting?'숨잇기 ':p.shielded?'방어 ':'')+p.name,p.id===me.id?'#d6ffae':s.party.some(q=>q.id===p.id)?'#87e6ff':'#ffffff',12,true,true)
+ txt(x,ny,(p.death?'혼령 ':p.casting?'숨잇기 ':p.shielded?'방어 ':'')+p.name,p.id===me.id?'#d6ffae':s.party.some(q=>q.id===p.id)?'#87e6ff':'#ffffff',12,true,true)
  if(o?.level&&ms-o.level<850){
   const age=ms-o.level
   for(let i=-2;i<=2;i++)box(x+i*6,y-(age*.09+16*i+40)%68,1,9,i%2?G:P)
@@ -333,7 +337,8 @@ function field(ms){
   const [x,y]=tween(focus,ms)
   const behind=s.players.some(q=>q.x===focus.x&&q.y===focus.y+1)
   if(behind){c.globalAlpha=.85;drawMob(focus,x,y,1,ms);c.globalAlpha=1}
-  const v=Math.max(top+18,y-(focus.rat==='거대쥐'?47:32))
+  let v=Math.max(top+18,y-(focus.rat==='거대쥐'?47:32))
+  while(names.some(([a,b])=>Math.abs(a-x)<52&&Math.abs(b-v)<16))v-=16
   box(x-14,v,29,5,D);box(x-13,v+1,Math.ceil(27*focus.hp/focus.maxhp),3,'#fb7350')
   txt(x,v-2,focus.rat||beasts[focus.k]||'적',P,11,true,true)
  }
