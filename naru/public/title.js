@@ -95,7 +95,7 @@ function night(){
   txt(x-1,y-1,letter,'#cd763c',64,true);txt(x-2,y-3,letter,'#fff0b1',64,true)
  })
  for(let d of [-1,1])line(210+d*79,173,210+d*119,173,'#f6bf7e')
- txt(210,177,'저 문 나 루  ·  달 빛 들 판',P,12,true,true)
+ txt(210,177,'저 문 성  ·  솔 숲 길',P,12,true,true)
  seed=saved
 }
 function titleScreen(ms){
@@ -106,51 +106,54 @@ function titleScreen(ms){
   let y=301+i*1.48
   box(452+Math.sin(ms*.0016+i*17)*(10+i*.4),y,3+i%9,1,'#ffd4909f')
  }
- for(const [i,x,y,f] of [[0,407,396,2],[1,516,394,1],[2,462,409,0]]){
-  c.save();c.translate(x,y);c.scale(2,2)
-  shade(0,0,10,3)
-  play.actor(0,0,f,(Math.floor(ms/4500)%3===i&&ms%4500<800)?18+Math.floor(ms/145)%2:0,[i===1?1:0,i===2?2:0,i])
-  c.restore()
- }
- for(let i=0;i<35;i++){
-  let t=(ms*.026+i*79)%550
-  box((740+i*97-t*.55+8*Math.sin(t/19))%640,t-22,3,2,'#ffb4b9')
- }
+ // The same traveler that enters the world, standing on the ferry.
+ c.save();c.translate(463,397);c.scale(2,2)
+ shade(0,0,10,3)
+ traveler.draw(0,0,1,{weapon:1})
+ c.restore()
  if(titleHelp){
- panel(155,208,330,202)
- ;['나루 길잡이','방향키 이동　 Shift + 방향키 제자리 돌기','Space 검격　 1 월광술　 2 꽃바람　 3 비기',', 줍기　 H 인사　 V 손 흔들기','T 사냥터　 G 파티　 J 전직　 C 제작','Enter 채팅　 F2 별명　 F1 전체 도움말','같은 브라우저에서 진행 상황이 이어져요.','[ 돌아가기 ]'].forEach((t,i)=>txt(320,235+i*23,t,i===0?B:D,i===0?16:12,true))
- button(155,208,330,202,()=>titleHelp=false)
- return
+  buttons=[]
+  panel(93,189,454,243)
+  txt(320,220,'처음 걷는 저문성',B,18,true)
+  ;['방향키 또는 바닥 클릭으로 이동합니다.','주모 연화를 클릭하거나 가까이서 F를 누르세요.','M 지도에서 창고쥐굴을 고르고 금빛 출구를 따라가세요.','들쥐를 클릭하거나 정면에서 A로 공격합니다.','쉼표로 달조각 3개를 주워 연화에게 전하세요.','G 파티   Enter 채팅   I 가방   F1 도움말'].forEach((t,i)=>txt(320,250+i*22,t,D,13,true))
+  bevel(240,384,160,29,'#623322',G,D);txt(320,404,'돌아가기  Esc',P,14,true)
+  button(93,189,454,243,()=>titleHelp=false)
+  return
  }
- bevel(99,201,222,205,'#191527','#dda370','#100f1e')
- bevel(103,205,214,197,'#312033','#795045','#150f21')
- txt(210,228,solo?'◆  혼자 놀기  ◆':'◆  저문나루 접속  ◆',G,14,true,true)
- ;['로그인','계정 찾기','회원 가입','조작 안내','효과음  '+(muted?'끔':'켬')].forEach((t,i)=>{
-  let y=237+32*i
-  if(choice===i){
-   bevel(112,y,196,29,'#903837','#ffc788','#411426')
-   txt(129,y+20,'▶',G,12,true)
-  }
-  txt(210,y+20,t,choice===i?P:'#e5bf98',15,true,true)
-  button(112,y,196,29,()=>selectTitle(i))
+ const rows=launcher?['친구와 함께  ·  중앙 서버','혼자 시작  ·  이 브라우저','처음 하는 분께','효과음  '+(muted?'끔':'켬'),'DOS로 돌아가기']:
+  ['로그인','계정 찾기','회원 가입','처음 하는 분께','효과음  '+(muted?'끔':'켬')]
+ bevel(76,199,268,214,'#1b1924','#e9c185','#19111a')
+ bevel(80,203,260,206,'#26202c','#785846','#120f17')
+ txt(210,226,launcher?'저문성  /  입장 선택':solo?'혼자 하기  /  브라우저 저장':'함께 하기  /  중앙 서버',G,14,true)
+ rows.forEach((t,i)=>{
+  const y=236+i*33,focus=choice===i
+  bevel(90,y,240,30,focus?'#903e32':'#372635',focus?'#ffcf88':'#5e4250','#180f18')
+  if(focus)txt(102,y+20,'▶',G)
+  txt(210,y+20,t,focus?P:'#e4c8aa',14,true,true)
+  button(90,y,240,30,()=>selectTitle(i))
  })
- txt(210,427,'↑ ↓ 선택　　Enter 결정',P,12,true,true)
- if(solo||location.protocol==='https:'){
-  txt(210,450,solo?'이 브라우저에만 저장 · 혼자 하기':'중앙 서버 · 친구와 함께하기',G,12,true,true)
-  if(!solo){
-   txt(543,425,'이전 1인 저장 열기',P,12,true,true)
-   button(468,406,150,26,()=>location.assign(new URL('naru/public/?solo=1',dosRoot)))
-  }
-  bevel(468,436,150,26,'#251e32','#ae7661','#140e21')
-  txt(543,454,'1995.exe  DOS 복귀',P,12,true)
-  button(468,436,150,26,()=>window.top.location.href=dosRoot.href)
+ txt(210,435,launchMessage||'↑ ↓ 선택    Enter 결정',P,12,true,true)
+ txt(210,456,launcher?'두 모드의 계정과 저장은 별개입니다.':solo?'기존 1인 저장은 같은 브라우저에서 열립니다.':'친구와 같은 서버에서 파티를 맺어 보세요.',G,12,true,true)
+ bevel(15,13,123,22,'#211c2d','#bb905c',D);txt(76,29,'저문성  v0.70',G,13,true)
+ if(!launcher&&location.protocol==='https:'){
+  bevel(447,431,174,29,'#251e32','#ae7661','#140e21')
+  txt(534,451,'모드 선택으로 돌아가기',P,12,true)
+  button(447,431,174,29,()=>location.assign(new URL('naru/public/',dosRoot)))
  }
 }
 function selectTitle(i){
  choice=i
- if(i<3)openAccount(['login','find','signup'][i])
- if(i===3)titleHelp=true
- if(i===4)muted=!muted
+ if(launcher){
+  if(i===0)sharedWorld()
+  if(i===1)location.assign('?solo=1')
+  if(i===2)titleHelp=true
+  if(i===3)muted=!muted
+  if(i===4)location.assign(dosRoot)
+ }else{
+  if(i<3)openAccount(['login','find','signup'][i])
+  if(i===3)titleHelp=true
+  if(i===4)muted=!muted
+ }
  if(!muted)tone(523,659,.15)
 }
 function titleKey(k){

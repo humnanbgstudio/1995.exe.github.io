@@ -16,14 +16,12 @@ function school(learn=false){
  if(!me.job)return add('3성부터 J로 전직하세요.')
  const teacher=s.npcs[masters[me.job]]
  const opts=me.school.map((r,n)=>{
-  const i=n===5?10:n,has=me.arts.includes(i),wait=Math.ceil((me.cool[i]||0)-Date.now()/1000)
-  return [(has?'◆ ':'◇ ')+r.lv+'성  '+r.name+'   '+(has?wait>0?wait+'초':'사용':r.active&&i!==10?'전수 조건':'계보'),()=>{
-   if(has&&!learn)return send('skill',{i})
-   menu(r.name,[r.effect,'마력 '+r.mpPct+'%　재사용 '+r.cooldownSec+'초',...r.check.map(([v,ok])=>(ok?'[완료] ':'[부족] ')+v)],[[has?'사용':learn?'배우기':'사부 위치 · '+teacher[2],()=>has?send('skill',{i}):learn?send('learn',{i}):add(teacher[2]+' ('+teacher[0]+', '+teacher[1]+')')],['목록',()=>school(learn)]])
-  }]
+  const i=n===5?10:n,has=me.arts.includes(i),missing=r.check.find(([v,ok])=>!ok)
+  const state=has?'배움':!r.active?'계보':!missing?'지금 가능':me.lv<r.lv?r.lv+'성 필요':r.item&&missing[0].includes(canon(r.item))?'재료 부족':'조건 부족'
+  return [r.lv+'성  '+r.name+' · '+state,()=>has&&!learn?send('skill',{i}):detailSkill(i,learn)]
  })
  if(me.lv>=12&&me.bosses.includes(12))opts.push(['징 울리기 · 중단',()=>send('skill',{i:16})])
- menu(jobs[me.job]+' · '+(learn?'사사':'기술'),[teacher[2]+' ('+teacher[0]+', '+teacher[1]+')  ·  F 사사　K 사용','◆ 배운 기술　◇ 미습득　3 기존 비기'],opts)
+ menu(jobs[me.job]+' · '+(learn?'사사':'기술'),[teacher[2]+' · '+zones[teacherHome[masters[me.job]]]+'  ·  F 사사　K 사용','◆ 배운 기술　◇ 미습득　3 기존 비기'],opts)
 }
 function marsh(kiln,grove){
  return layer(W,H,()=>{
@@ -100,7 +98,7 @@ function wild(m,x,y,t,ms){
  const bob=Math.round(Math.sin(ms/160)*2)
  shade(x,y,boss?19:10,4)
  c.save();c.translate(x,y-bob);if(m.face===1)c.scale(-1,1)
- if(m.flash)c.filter='brightness(1.6)'
+ if(ms-moving.get(m.id)?.hurt>=160&&ms-moving.get(m.id)?.hurt<265)c.filter='brightness(1.6)'
  if(m.k===7){
   for(let i=0;i<=21;i++){
    const u=Math.round(Math.sin(i/4+ms/320)*6)

@@ -6,6 +6,8 @@ function menu(title,lines,opts){
  held='';nextTile=null;dialog={title,lines,opts}
 }
 function groupMenu(){
+ if(solo)return menu('함께 사냥하기',['혼자 하기에서는 다른 모험가와 만날 수 없어요.','중앙 서버 계정과 브라우저 저장은 별개입니다.'],[
+ ['닫기',()=>{}],['게임 메인 메뉴',()=>location.assign(new URL('naru/public/',dosRoot))]])
  const i=me.invite
  if(i)return menu('일행 초대',[i.name+'님의 파티에 합류할까요?','같은 지역 · 처치 지점 10칸 안에서 경험치 분배'],
  [['수락',()=>send('accept',{id:i.from})],['거절',()=>send('decline')]])
@@ -50,8 +52,15 @@ function roster(){
  txt(15,23,me.invite.name+'님의 초대 · G 확인',P)
  button(18,22,228,22,groupMenu)
  }
+ if(s.party.length){
+  const y=me.invite?35:5
+  bevel(6,y,80,19,'#412625',G,B)
+  txt(46,y+14,foldParty?'일행 펼치기':'일행 접기',P,12,true)
+  button(16,y+15,80,19,()=>foldParty=!foldParty)
+  if(foldParty)return
+ }
  s.party.forEach((p,i)=>{
- const y=7+i*26
+ const y=(me.invite?62:27)+i*26
  box(6,y,178,25,'#241819da')
  box(8,y+16,174,6,'#4c3832')
  box(8,y+16,Math.floor(174*p.hp/(55+p.lv*5)),3,'#76d590')
@@ -66,7 +75,7 @@ function newLands(grove,terrain){
  maps[2]=maps[1]
  maps[1]=layer(W,H,()=>{
   c.drawImage(maps[2],0,0)
-  box(0,0,W,H,'#c9ff7638')
+  box(0,0,W,H,'#c9ff760b')
   for(const [i,j] of grove){
    const [x,y]=pos({x:i,y:j})
    for(let n=0;n<10;n++)disk(x+rand(22)-11,y-rand(9),5,4,pick(['#467936','#77a632','#a4c54b']))

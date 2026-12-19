@@ -21,7 +21,7 @@ const DOS=(()=>{
     say('  HUMNANBG SOFT    /    1995 겨울호                 [ VGA · FM SOUND ]','#ff5')
     say('  '+'='.repeat(70),'#0aa')
     ids.forEach((id,i)=>say('  '+(i+1)+'.  '+pad(games[id].name,26)+pad(id+'.EXE',17)+games[id].genre,'#5ff',id))
-    say('  N   '+pad('짭람의나라',26)+pad('NARU.EXE',17)+'역할수행','#5ff','NARU')
+    say('  N   '+pad('짭람의나라',26)+pad('NARU.EXE',17)+'저문성 0.70','#5ff','NARU')
     say('  COM  PC통신                    COMMATE.EXE     블루넷','#5ff','COM')
     say('  M    파일 관리                 MDIR.EXE        보기 · 복사 · 이동','#5ff','M')
     say('  SET  환경 설정                 SETUP.EXE       소리 · 화면','#5ff','SETUP')

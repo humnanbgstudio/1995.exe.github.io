@@ -82,7 +82,10 @@ function startCharacter(look){
  nickname.hidden=true;villager.restore(look)
  choosingLook=false;titleOpen=false;buttons=[];document.body.classList.remove('intro');poll()
 }
+let loggingOut=false
 async function logout(){
+ if(loggingOut)return
+ loggingOut=true;held='';routeWalk=null;queue=[]
  try{await accountRequest({a:'logout'});location.reload()}
- catch{add('로그아웃 실패 · 연결을 확인해 주세요.')}
+ catch{loggingOut=false;add('로그아웃 실패 · 연결을 확인해 주세요.')}
 }

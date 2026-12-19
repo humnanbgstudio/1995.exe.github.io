@@ -33,17 +33,29 @@ function crown(kind){
 function meadow(grove,terrain){
  seed=448
  maps[1]=layer(W,H,()=>{
- box(0,0,W,H,'#929446')
- for(let j=0;j<700;j++)disk(rand(W),rand(H),rand(50),rand(15),pick(['#9eab502c','#54471c16','#dec88921']))
- for(let i=0;i<W;i++){
- let v=Math.floor(211+6*Math.sin(i*.04)+45*Math.sin(Math.max(0,i-207)*.013))
- for(let j=-24;j<=24;j++)if(rand(28)>Math.abs(j))dot(i,v+j,'#d4b56799')
+ const grass=['#6d814a','#788b50','#516e42','#8c9957'],path=['#b79a64','#b19862','#bea66e','#a9925b']
+ box(0,0,W,H,grass[0])
+ for(let i=0;i<540;i++){
+  const x=rand(W),y=rand(H),col=pick(grass)
+  for(let k=0;k<7;k++)disk(x+rand(52),y+rand(23),8+rand(23),3+rand(9),col)
  }
- speck(0,0,W,H,170000,['#ede79838','#53391435','#37431c35','#fff6a838'])
- for(let j=0;j<2700;j++){
- let x=rand(W),y=rand(H)
- for(let i=-1;i<=1;i++){line(x,y,x+i*2,y-rand(5),'#4c592a88');dot(x+i,y-2,'#d7be5f')}
- if(!rand(9))box(x,y-4,2,2,pick(['#f5d67a','#fbe8c0','#be6031']))
+ for(let y=0;y<H;y++){
+  const mid=406+Math.round(12*Math.sin(y/54)),w=24+Math.round(6*Math.cos(y/21))
+  for(let x=0;x<W;x+=2){
+   const dist=Math.min(Math.abs(x-mid)-w, x>mid?Math.abs(y-211-Math.round(9*Math.sin(x/45)))-20:999)
+   if(dist<rand(12)-6)box(x,y,2,1,rand(18)?path[0]:pick(path))
+   else if(!rand(54))line(x,y,x-1,y-2,pick(grass))
+  }
+ }
+ for(let j=0;j<350;j++){
+  const x=rand(W),y=rand(H-10)
+  if(Math.abs(x-406)<50||x>520&&Math.abs(y-211)<40)continue
+  for(let k=0;k<5;k++)line(x+k,y,x+2*k-2,y-rand(5),pick(['#415d38','#afae6b','#516935']))
+  if(j%9===1){
+   shade(x,y,8,2);disk(x,y-2,6,3,'#545444');disk(x-1,y-3,4,2,'#84806b');box(x-3,y-5,5,1,'#b3aa85')
+  }else if(j%5===0)for(let h=-1;h<=1;h++){
+   disk(x+h*5,y-2,6,4,'#H-10b30');disk(x+h*5,y-4,5,3,'#506c31');box(x+h*5-3,y-6,5,2,'#93a153')
+  }
  }
  for(let y of [23,48,79,538])for(let x=0;x<850;x+=26+rand(15))tree(x,y+rand(7),rand(5)===0)
  for(let y=108;y<535;y+=35){
@@ -53,7 +65,7 @@ function meadow(grove,terrain){
  for(let [i,j] of grove){
  let [x,y]=pos({x:i,y:j})
  for(let r=4;r>=1;r--)disk(x+r*2,y+1,16*r,6*r,'#211a1c25')
- for(let n=0;n<117;n++)box(x+rand(99)-50,y+rand(31)-15,rand(3)+1,1,pick(['#ae461c','#c47127','#eda641','#f6cb72']))
+ for(let n=0;n<26;n++)box(x+rand(99)-50,y+rand(31)-15,rand(3)+1,1,pick(['#ae461c','#c47127','#eda641','#f6cb72']))
  }
  wood(18,113,4,37);bevel(4,117,51,18,'#70401b',G,D);txt(29,130,'◀ 주막',P,12,true)
  })
@@ -65,6 +77,7 @@ function tween(p,ms){
  let o=moving.get(p.id),[x,y]=pos(p),t=o?Math.min(1,(ms-o.at)/o.duration):1
  // A short foot plant between consecutive tiles.
  let u=Math.max(0,t)
+ if(cameraMode===1&&p.k==null)u=Math.round(u*8)/8
  if(o){x=Math.round(o.x+(x-o.x)*u);y=Math.round(o.y+(y-o.y)*u)}
  return [x,y,t]
 }
@@ -72,7 +85,7 @@ function creature(m,x,y,t,ms){
  let f=m.face,d=f===1?-1:1,side=f===1||f===2,back=f===3
  if(m.k>=7)return wild(m,x,y,t,ms)
  if([0,3,5,6].includes(m.k))return play.animal(m,x,y,t,ms)
- const hit=ms-(moving.get(m.id)?.hurt??-999)-94,pounce=Math.max(0,1-(s.now-m.attack)/.28)
+ const hit=ms-(moving.get(m.id)?.hurt??-999)-160,pounce=Math.max(0,1-(s.now-m.attack)/.28)
  const h=Math.round(Math.sin(t*Math.PI)*4+pounce*3)
  shade(x,y,9,3)
  c.save();c.translate(x+(side?d*pounce*6:0),y-h+(side?0:back?-pounce*4:pounce*4));c.scale(d*.5,.5)
@@ -126,7 +139,7 @@ function creature(m,x,y,t,ms){
  if(m.boss||hit>=0&&hit<1450){box(x-11,y-27,23,4,D);box(x-10,y-26,Math.ceil(21*m.hp/m.maxhp),2,'#ecd055')}
 }
 function moment(x,y,ms,e){
- let dt=ms-e.at-200
+ let dt=ms-e.at-160
  if(dt<0||dt>510)return
  if(dt<75)for(const i of [-1,1]){
   line(x+2*i,y+2,x+6*i,y-2,'#fffdea');line(x+2*i,y+6,x+5*i,y+9,P)
@@ -152,6 +165,7 @@ function track(data,old){
  const ms=performance.now()
  if(!maps[1]&&data.grove)meadow(data.grove,data.terrain)
  if(old?.z!==me.z){
+ routeWalk=null;nextTile=null;
  moving.clear();sparks.length=0
  if(old&&me.revived!==old.revived){tone(220,90,.35);tone(440,660,.38,.05,.45)}
  if(old){held='';dialog=null;add(zones[me.z]+'에 들어왔습니다.','#244c46')}
@@ -183,13 +197,13 @@ function track(data,old){
  o.hurt=ms
  if(p.id===me.id||p.k!=null){
  sparks.push({at:ms,x:p.x,y:p.y,text:'−'+(p.dmg??Math.max(0,q.hp-p.hp)),color:p.k==null?'#ff966b':G})
- tone(189,53,.13,.08,.2)
+ tone(189,53,.13,.08,.16)
  }}
  moving.set(p.id,o)
  }
  for(let p of s.mobs)if(!now.some(o=>o.id===p.id)){
  sparks.push({at:ms,fallen:p,x:p.x,y:p.y,text:me.earned>old.earned?'획득':'✦',color:'#c2ff9c'})
- moving.delete(p.id);tone(550,220,.2,.035,.2)
+ moving.delete(p.id);tone(550,220,.2,.035,.16)
  }
  if(me.quest&&!old.quest)rewardUntil=ms+2600
  if(me.coin>old.coin){const delay=me.pose==='take'?.18:0;tone(880,880,.13,.035,delay);tone(1320,1320,.21,.022,delay+.07)}
@@ -204,11 +218,15 @@ canvas.addEventListener('pointermove',e=>{
 canvas.addEventListener('pointerleave',()=>pointer.x=-1)
 let rewardUntil=0
 function field(ms){
- c.save();c.translate(10,15);c.beginPath();c.rect(0,0,420,357);c.clip()
+ c.save();c.translate(10,15);c.beginPath();c.rect(0,0,420,324);c.clip()
  let [cx,cy]=tween(me,ms)
- let left=me.z?Math.min(W-420,Math.max(0,cx-210)):0,top=me.z?Math.min(H-357,Math.max(0,cy-201)):0
+ const [left,top]=cameraOrigin(cx,cy)
  c.translate(-left,-top)
+ cam=[left,top]
  c.drawImage(maps[me.z],0,0)
+ button(10,15,420,324,()=>tapField(pointer.x+10,pointer.y+15))
+ squareSites()
+ exits()
  if(me.grave?.[0]===me.z){
   const [x,y]=pos({x:me.grave[1],y:me.grave[2]})
   bevel(x-7,y-17,14,17,'#7b7775',P,D);txt(x,y-20,'묘비',G,12,true,true)
@@ -226,15 +244,18 @@ function field(ms){
  }
  txt(x,y-85,'붉은 칸 피하기!',G,12,true,true)
  }
- let hover
- for(let d of s.drops){if(sparks.some(e=>e.fallen&&e.x===d.x&&e.y===d.y&&ms-e.at<510))continue;let [x,y]=pos(d)
- shade(x,y,6,2);box(x-1,y-8,3,10,G);box(x-5,y-4,11,3,G);gem(x,y-3)
- if(Math.abs(x-left-pointer.x)<10&&Math.abs(y-3-top-pointer.y)<10)hover=[x-left,y-top,d.item]
- dot(x+Math.round(Math.sin(ms*.01)*5),y-7,P)}
- const chars=me.z===2?canopies:me.z?[]:s.npcs.map(([x,y,name],i)=>({x,y,name,i}))
+ const hover=floorLoot(left,top)
+ const chars=me.z===2?canopies:locals().map(([i,x,y])=>({x,y,name:s.npcs[i][2],i}))
  let bubbles=[],avoid=[],names=[]
- for(let p of [...chars,...s.players,...s.mobs].sort((a,b)=>a.y-b.y)){
- let [x,y,t]=tween(p,ms)
+ const stack=[...chars,...s.players,...s.mobs].map(p=>{
+  const point=tween(p,ms)
+  return {p,point,foot:point[1]}
+ })
+ stack.push(...(foreground.get(me.z)||[]))
+ for(const entry of stack.sort((a,b)=>a.foot-b.foot)){
+ if(entry.scenery){c.drawImage(entry.scenery,entry.x,entry.y);continue}
+ const {p,point}=entry
+ let [x,y,t]=point
  if(x<left-88||x>left+508||y<top-10||y>top+496)continue
  if(p.tree){
  const obscured=[...s.players,...s.mobs,...s.drops].some(q=>q.y<=p.y&&p.y-q.y<=5&&Math.abs(q.x-p.x)<=2)
@@ -248,10 +269,10 @@ function field(ms){
  avoid.push([x-left-22,y-top-63,x-left+22,y-top-27])
  if(p.i!=null){
  play.npc(x,y,p.i,ms)
- txt(x,y+13,p.name,'#ffe3a6',12,true,true)
- button(x-3,y-30,27,49,()=>talk(p.i));continue
+ txt(x,y-45,p.name,'#ffe3a6',12,true,true)
+ button(x-left-5,y-top-30,31,59,()=>walkTo(p.x,p.y,()=>talk(p.i),2));continue
  }
- const o=moving.get(p.id),dt=ms-(o?.strike??-1000),active=p.pose!=='take'&&dt<(p.spell?268:350)
+ const o=moving.get(p.id),dt=ms-(o?.strike??-1000),active=p.pose!=='take'&&dt<(p.spell?268:440)
  const face=active?p.aim:p.pose==='take'?p.pickupFace:p.face,phase=dt<80?0:dt<155?1:dt<257?2:3
  const stride=[0,1,2,3,3,2,1,0][Math.min(7,Math.floor(t*8))]*((p.x+p.y)%2?1:-1)
  bloom(x,y,ms,o)
@@ -274,10 +295,6 @@ function field(ms){
  box(x+a*j+b*h,y-18+b*j+a*h,2,2,'#79e8fc');dot(x+a*j-b*h,y-18+b*j-a*h,P)
  }}
  if(pose==='take'){
-  if(p.reachItem){
-   const u=Math.min(1,Math.max(0,(age-.18)/.21))
-   gem(x+Math.round((face===1?-11:face===2?11:0)*(1-u)),y-3-Math.round(19*u))
-  }
   y+=stage===2?12:6
  }
  let ny=y-50
@@ -319,11 +336,11 @@ function field(ms){
  x+=6*Math.sin(ms*.003+j);box(x,y,3,1,'#ffd3d2');dot(x+1,y+1,'#f48c99')
  }
  c.font='12px neo'
- if(!me.z&&!me.quest&&!bubbles.length)bubble(154,104,me.shard>=3?'달조각을 가져왔구나!':'달조각을 구해 주겠소?',G)
+
  play.bubbles(bubbles,avoid)
- if(hover)bubble(hover[0],hover[1]-12,hover[2]?itemNames[hover[2]]+' · 전리품':'개인 전리품',G)
- if(ms<rewardUntil){box(119,305,182,23,D);txt(210,321,'의뢰 완료  +30냥 · 자동 줍기',G,12,true)}
- if(!me.z){txt(210,97,'▲ 갈대여울',P,12,true,true);txt(210,345,'빈 숯가마 ▼',P,12,true,true)}
- if(!me.z)txt(381,223,'들판 ▶',P,12,true,true)
+ if(hover)bubble(hover[0],hover[1]-12,hover[2],G)
+ if(ms<rewardUntil){box(119,295,182,23,D);txt(210,311,'의뢰 완료  +30냥 · 자동 줍기',G,12,true)}
+
+
  c.restore()
 }

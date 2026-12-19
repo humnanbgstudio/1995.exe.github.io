@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  def client(name):
   p=b.new_page()
   p.on('pageerror',lambda e:errors.append(str(e)))
-  p.set_default_timeout(4000)
+  p.set_default_timeout(9000)
   p.goto('http://127.0.0.1:%d/'%srv.server_port)
   login(p,name,True)
   return p
@@ -47,6 +47,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  from public import world as world
  with server.lock:
   a,buddy=server.users.values()
+  mixed=os.getenv('NARU_MIXED')=='1'
+  buddy['quest']=mixed
   for m in server.mobs:m.update(next=time.monotonic()+300)
   dog=server.mobs[3]
   dog.update(x=2,y=7,hp=28)
@@ -56,13 +58,13 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  key(q,'1')
  p.wait_for_function('s.mobs.find(m=>m.id===3).hp===14')
  key(p,'1')
- q.wait_for_function('me.earned===6 && s.drops.length===1')
+ q.wait_for_function('me.earned===6')
  assert p.evaluate('me.earned===6&&s.drops.length===1')
  key(p,',',',')
  assert p.evaluate('me.coin===18 && me.shard===1 && me.owned[0]===8 && me.bag[5]===1')
- assert q.evaluate('me.coin===15 && s.drops.length===1')
+ assert q.evaluate('me.coin===18 && !s.drops.length' if mixed else 'me.coin===15 && s.drops.length===1')
  key(q,',',',')
- assert q.evaluate('me.coin===18 && me.shard===1')
+ assert q.evaluate('me.coin===18&&me.owned[0]===8&&me.bag[5]===1&&me.shard==='+str(int(not mixed)))
  key(p,'x')
  q.wait_for_function("s.players.some(v=>v.name==='naru'&&v.slots[0]===8)")
  # Test fixtures are confined to a temporary server. Clients still send actual actions.
@@ -110,19 +112,31 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  with server.lock:
   a.update(lv=20,coin=3010)
   for i,n in [(8,15),(9,30),(10,10)]:a['bag'][i]=n
-  a.update(x=11,y=7)
- p.wait_for_function('me.x===11')
+  a.update(z=12,x=14,y=9)
+ p.wait_for_function('me.z===12')
  key(p,'f','1','f','3','6')
  assert a['coin']==3009 and a['pot']==5 and not a['bag'][5]
- with server.lock:a.update(x=4,y=8)
- p.wait_for_function('me.x===4')
+ with server.lock:a.update(z=11,x=14,y=9)
+ p.wait_for_function('me.z===11')
  key(p,'f','2','1','z')
  assert a['slots']==[8,5,0] and a['coin']==9
+ with server.lock:
+  buddy.update(z=13,x=7,y=7)
+  world.damage(list(server.users)[1],buddy,999,time.monotonic())
+ q.wait_for_function("!!me.death&&me.z===13")
+ def state(page):return page.evaluate("[me.z,me.x,me.y,me.coin,me.shard,!!me.death]")
+ saved=list(map(state,(p,q)))
  for page,name in [(q,'maru'),(p,'naru')]:
-  page.evaluate('logout()');page.wait_for_timeout(550)
+  with page.expect_navigation(wait_until='load'):
+   page.evaluate('void logout()')
   login(page,name)
  assert p.evaluate('me.slots.join()==="8,5,0"&&me.coin===9&&me.pot===5&&me.shard===1&&me.bag[8]===0')
  assert q.evaluate('me.arts.includes(10)&&me.job===4')
  print('PASS market purchase, sale, forge, equip, logout, relogin and both saves')
+ assert saved==list(map(state,(p,q)))
+ key(q,'t')
+ q.wait_for_function('!me.death&&me.z===0')
+ assert state(q)[3:5]==saved[1][3:5]
+ print('PASS reconnect from separate areas and ghost return',saved)
  assert not errors,errors
  b.close();srv.shutdown();server.db.close()

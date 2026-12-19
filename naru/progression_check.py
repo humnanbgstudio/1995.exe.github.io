@@ -48,8 +48,8 @@ for j in range(1,5):
         assert r['job']==w.jobs[j]
         if i>=5:continue
         def station():
-            x,y,_=w.npcs[w.masters[j]]
-            p.update(x=x,y=y+1,z=0)
+            _,x,y=next(a for a in w.residents[[0,11,9,9,12][j]] if a[0]==w.masters[j])
+            p.update(x=x,y=y+1,z=[0,11,9,9,12][j])
         station()
         if i==0:
             assert '부족' in act('learn',i=i)

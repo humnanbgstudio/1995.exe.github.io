@@ -17,14 +17,58 @@ pond={(x,y) for x in range(6,11) for y in range(9,13) if (x-8)**2+2*(y-10.5)**2<
 stream={(12,y) for y in range(3,18) if y not in (7,8,14)}
 props=[(6,5,'cart'),(8,6,'fence'),(9,6,'fence'),(14,5,'log'),(15,5,'log'),(17,9,'rock'),(5,11,'rock'),(23,14,'cave')]
 blocked=pond|stream|{(x,y) for x,y,_ in props}
+districts='저문나루 달빛들판 달그늘숲 월식굴 깊은물길 가마지기방 종루광장 대장간골목 약초거리 성벽길 저문주막 대장간 약초방 창고쥐굴 지하수로 수련터 북쪽훈련길 갈대여울 숯가마전실 숯가마화로 동문 서문 남문 북문'.split()
+minimum=[1,1,3,5,3,10,1,1,1,1,1,1,1,1,4,1,5,3,10,10,1,1,1,1]
+peace={0,6,7,8,9,10,11,12,20,21,22,23}
+residents={0:[(0,5,5),(3,9,8)],9:[(4,8,9),(5,20,9)],10:[(0,14,8)],11:[(2,14,8)],12:[(1,14,8)]}
+def near_npc(p,i):
+    return any(n==i and dist(p,x,y)<=2 for n,x,y in residents.get(p['z'],[]))
+# Exits use independent safe landing cells, so standing still never sends you back.
+roads=[[] for name in districts]
+def link(a,x,y,b,u,v,dx,dy,du,dv):
+    roads[a].append((x,y,b,u+du,v+dv))
+    roads[b].append((u,v,a,x+dx,y+dy))
+def east(a,b):link(a,27,10,b,1,10,-1,0,1,0)
+def north(a,b):link(a,14,3,b,14,17,0,1,0,-1)
+link(0,7,3,6,14,17,0,1,0,-1)
+link(0,0,7,7,21,17,1,0,0,-1)
+link(0,14,7,8,7,17,-1,0,0,-1)
+link(0,7,12,22,14,3,0,-1,0,1)
+link(0,4,4,10,14,15,0,1,0,-1)
+east(7,6);east(6,8);north(6,9)
+link(7,14,6,11,14,15,0,1,0,-1)
+link(8,14,6,12,14,15,0,1,0,-1)
+link(7,7,8,13,1,10,0,1,1,0)
+link(6,20,8,14,14,17,0,1,0,-1)
+east(13,14);east(9,15);east(14,16)
+east(8,20);east(21,7);north(9,23);north(23,16)
+link(20,27,10,1,0,7,-1,0,1,0)
+link(21,1,10,17,27,10,1,0,-1,0)
+link(17,1,10,4,0,7,1,0,1,0)
+north(18,22);north(19,18)
+link(19,14,17,5,0,7,0,-1,1,0)
+link(1,27,8,2,0,7,-1,0,1,0)
+link(2,27,8,3,0,7,-1,0,1,0)
+def path_ok(z,x,y):
+    if z in (10,11,12):return 8<=x<=20 and 7<=y<=15 and not (y==8 and 10<=x<=17)
+    if z in (20,21):return 1<=x<=27 and 8<=y<=12 and (not 13<=x<=15 or y==10)
+    if z in (22,23):return 12<=x<=16 and 3<=y<=17 and (not 9<=y<=11 or x==14)
+    if z in (13,14,18,19) and x in (9,19) and y not in (6,10,15):return False
+    if z==6 and 12<=x<=16 and 5<=y<=8:return False
+    if z in (7,8) and 11<=x<=17 and y<=5:return False
+    return 1<=x<=27 and 3<=y<=17 and not any((x,y)==(u,v) for _,u,v in residents.get(z,[]))
+def doorway(z,x,y):
+    return next((r for r in roads[z] if r[:2]==(x,y)),None)
+
 def clear(z,x,y):
+    if z>=6:return path_ok(z,x,y)
     if z==1 and (x,y) in blocked:return False
     if z:return (1<=x<=27 and 3<=y<=17 and (x,y) not in grove) or (x,y)==(0,7)
     if not(0<=x<=14 and 2<=y<=12):return False
     return not (y<4 or y==12 or (y<6 and (x<4 or x>11)) or (y>8 and (x<3 or x>12)) or (x in (0,14) and y!=7) or (x,y) in [(a,b) for a,b,_ in npcs] or (x in (1,2,3) and y==9) or (x in (10,11) and y==6) or (x==1 and y==6))
 def dist(p,x,y):return abs(p['x']-x)+abs(p['y']-y)
 def save(t,p):
-    store_hero(t,json.dumps({k:p[k] for k in ('name','hp','mp','lv','xp','coin','pot','blade','shard','quest','armed','charge','book','job','bag','gear','owned','slots','design','changes','arts','training','med','bosses','death','grave','potion_at','version','miss','cool')}))
+    store_hero(t,json.dumps({k:p[k] for k in ('name','hp','mp','lv','xp','coin','pot','blade','shard','quest','armed','charge','book','job','bag','gear','owned','slots','design','changes','arts','training','med','bosses','death','grave','potion_at','version','miss','cool','z','x','y','face','bar')}))
 def home(p):
     p.update(x=7,y=7,z=0,face=0)
     for x,y in [(7,7),(6,7),(8,6),(9,7),(6,8),(8,8)]:
@@ -45,7 +89,8 @@ def join(t,look,design=None):
     p.setdefault('gear',0)
     if row and not p.get('version') and p['lv']<99:
         p['xp']=p['xp']*need[p['lv']]//(30*p['lv'])
-    p.update(version=5)
+    p.update(version=6)
+    p.setdefault('bar',[None]*7)
     p.setdefault('miss',[0,0]);p.setdefault('cool',{})
     p['bag'] += [0]*(len(materials)-len(p['bag']))
     for key,value in dict(changes=0,arts=[],training=0,med=[0]*5,bosses=[],death=None,grave=None,potion_at=0).items():
@@ -53,7 +98,9 @@ def join(t,look,design=None):
     while any(q['name']==p['name'] for q in users.values()):
         p['name']='나루'+str(random.randrange(100,10000))
     p.update(leader=None,invite=None,earned=0,skill=0,pose='',posed=0,bloom=0,id=secrets.token_hex(4),last=0,atk=0,move=0,hit=0,msg=0,spell=False,regen=time.monotonic())
-    home(p)
+    if not (p.get('z') in range(len(roads)) and 'x' in p and 'y' in p and clear(p['z'],p['x'],p['y']) and not doorway(p['z'],p['x'],p['y'])):
+        home(p)
+    p.setdefault('face',0)
     if p['lv']>=99:
         p['training']+=p['xp'];p['xp']=0
     if p['death']:
@@ -72,13 +119,17 @@ def spawn(i):
     if z==5:
         k=12 if j==9 else 11 if j in (6,8,10) else 10
         if j in (6,8,10):x,y={6:(21,8),8:(24,6),10:(24,10)}[j]
+    if i>=70:
+        z,k,lv=extra[i-70]
+        x,y=[(4,10),(7,6),(7,14),(12,10),(16,7),(23,10),(24,15),(21,5)][(i-70)%8]
     hp=[14,32,38,11,168,30,54,62,78,285,96,50,390][k]+(12 if z==3 and k==2 else 0)
     lv=[1,3+j%3,5+j%3,2,8,3,4,3+j%5,6+j%4,9,10+j%7,14+j%5,19][k]
     return dict(lv=lv,id=i,z=z,x=x,y=y,sx=x,sy=y,k=k,hp=hp,maxhp=hp,next=0,hit=0,face=1,attack=0,warn=None,pulse=0)
-mobs=[spawn(i) for i in range(70)]
+extra=[(z,k,lv) for z,kinds,lv in [(13,[3],2),(14,[3,2],5),(15,[0,3],1),(16,[5,6],6),(17,[7,8],4),(18,[10],10),(19,[10],14)] for k in (kinds*8)[:8]]
+mobs=[spawn(i) for i in range(70+len(extra))]
 def free(m,x,y):
     z=m['z']
-    return (x>1 and clear(z,x,y)
+    return (x>1 and clear(z,x,y) and not doorway(z,x,y)
             and not any(e['z']==z and e['hp'] and (e['x'],e['y'])==(x,y) for e in mobs)
             and not any(q['z']==z and (q['x'],q['y'])==(x,y) for q in users.values()))
 def members(p):
@@ -167,7 +218,7 @@ def requirements(p,i):
 def learn(t,p,i):
     j=p['job']
     if not j or i not in range(16):return '먼저 J로 전직하세요.'
-    if p['z'] or dist(p,*npcs[masters[j]][:2])>2:return '자기 사부 가까이 두 칸 안으로 가세요.'
+    if not near_npc(p,masters[j]):return '자기 사부 가까이 두 칸 안으로 가세요.'
     if i in p['arts']:return '이미 배운 기술입니다.'
     r=skill_data(j,i)
     if not r['active']:return '아직 전수하지 않는 기술입니다.'
@@ -216,21 +267,22 @@ def winnings(k):
     return [name for name,bp in loot[k] if random.randrange(10000)<bp]
 def grant(p,goods):
     for name in goods:
-        if name in materials:p['bag'][materials.index(name)]+=1
+        if name=='달조각':p['shard']+=int(not p['quest'] and p['shard']<3)
+        elif name in materials:p['bag'][materials.index(name)]+=1
         elif name=='약초':p['pot']+=1
         elif name=='동전주머니':p['coin']+=15
         else:collect(p,equipment_names.index(name))
-    p['shard']+=int(not p['quest'] and p['shard']<3)
+
 
 def trade(t,p,a,i):
-    if p['z']:return '마을에 돌아가세요.'
+    if p['z'] not in peace:return '마을에 돌아가세요.'
     if a=='forge':
-        if dist(p,3,8)>2:return '대장장이에게 가세요.'
+        if not near_npc(p,2):return '대장장이에게 가세요.'
         if 5 in p['owned']:return '이미 철갑옷이 있습니다.'
         if p['lv']<20 or p['coin']<3000 or any(p['bag'][k]<n for k,n in [(9,30),(8,15),(10,10)]):return '20성 · 철광석30 · 단단한가죽15 · 석탄10 · 3000냥'
         p['coin']-=3000;p['bag'][9]-=30;p['bag'][8]-=15;p['bag'][10]-=10;collect(p,5)
         save(t,p);return '철갑옷 제작 성공! Z로 착용하세요.'
-    if dist(p,11,5)>2:return '약장수에게 가세요.'
+    if not near_npc(p,1):return '약장수에게 가세요.'
     if a=='sell':
         if i not in range(len(prices)) or not prices[i] or not p['bag'][i]:return '팔 수 없는 물건입니다.'
         p['bag'][i]-=1;p['coin']+=prices[i];save(t,p);return materials[i]+' 판매 +'+str(prices[i])+'냥'
@@ -300,7 +352,7 @@ def tick(now):
         if m.get('rush'):
             for x,y in m['rush']:
                 for token,q in users.items():
-                    if q['z']==1 and dist(q,x,y)==0:damage(token,q,24,now)
+                    if q['z']==m['z'] and dist(q,x,y)==0:damage(token,q,24,now)
                 if not free(m,x,y):break
                 m.update(x=x,y=y)
             m.update(rush=None,attack=now,next=now+1.4)
@@ -326,7 +378,7 @@ def tick(now):
                 path=[]
                 for r in range(1,6):
                     cell=(m['x']+a*r,m['y']+b*r)
-                    if not clear(1,*cell) or cell[0]<2:break
+                    if not clear(m['z'],*cell) or cell[0]<2:break
                     path.append(cell)
                 if path:
                     m.update(rush=path,next=now+.8,pulse=now+5,face=directions.index((a,b)));continue
@@ -351,7 +403,7 @@ def tick(now):
         if m['k']==4 and n<=5 and now>=m['pulse']:
             m.update(warn=(p['x'],p['y']),next=now+1.6,pulse=now+5)
             continue
-        if m['z']==1 or n>4:
+        if k in (0,3) or m['z']==1 or n>4:
             if m['k']!=4 and 1<n<=10 and random.random()<.38:
                 f=random.randrange(4)
                 dx,dy=directions[f];x=m['x']+dx;y=m['y']+dy
@@ -388,14 +440,15 @@ def strike(p,m,dmg,now):
               (not q['death'] or m['k'] in (4,9,12)) and now-q.get('credit',-100)<=20 and dist(q,m['x'],m['y'])<=10]
     for token,q in eligible:
         k=m['k'];goods=winnings(k)
-        if m['z'] in (4,5):
-            idx=m['z']-4
+        if m['z'] in (4,5,17,18,19):
+            idx=int(m['z'] in (5,18,19))
             qty=3 if k in (9,12) else int(k in (8,11) or q['miss'][idx]>=5 or random.random()<.2)
             q['miss'][idx]=0 if qty else q['miss'][idx]+1
             goods.extend([materials[14+idx]]*qty)
         amount,money=reward(m,q,len(eligible))
         if k in (4,9,12) and k not in q['bosses']:q['bosses'].append(k)
         if k<3:q['book'] |= 1<<k
+        if not q['quest'] and q['shard']+sum('달조각' in e['goods'] for e in drops if e['owner']==q['id'])<3:goods.append('달조각')
         if q['quest']:grant(q,goods);q['coin']+=money
         else:drops.append(dict(z=m['z'],owner=q['id'],money=money,goods=goods,item=next((equipment_names.index(n) for n in goods if n in equipment_names),0),x=m['x'],y=m['y'],until=now+80))
         grow(q,amount);q['earned']+=amount
@@ -419,16 +472,16 @@ def adventure(t,p,d,now):
         if p['z'] and i:return '먼저 주막으로 돌아오세요.'
         if i:p.update(z=i,x=1,y=7,face=2)
         else:home(p)
-        return ''
+        save(t,p);return ''
     if a=='job':
-        if p['z'] or p['lv']<3 or i not in range(1,5):return '3성부터 주막 마을에서 전직하세요.'
+        if p['z'] not in peace or p['lv']<3 or i not in range(1,5):return '3성부터 주막 마을에서 전직하세요.'
         if i==p['job']:return '현재 직업입니다.'
         if p['job']:
             if p['lv']>=10 or p['changes']:return '직업이 확정되었습니다.'
             p['changes']+=1
         p['job']=i;save(t,p);return jobs[i]+' 선택! 사부에게 첫 기술을 배우세요.'
     if a=='craft':
-        if p['z'] or i not in range(3):return '마을에서 만드세요.'
+        if p['z'] not in peace or i not in range(3):return '마을에서 만드세요.'
         name,cost=recipes[i]
         if p['gear']&(1<<i):return '이미 착용 중입니다.'
         if any(n<c for n,c in zip(p['bag'],cost)):return '재료가 더 필요합니다.'
@@ -486,7 +539,7 @@ def cast(t,p,i,now):
         dx,dy=directions[p['face']]
         for _ in range(3):
             x,y=p['x']+dx,p['y']+dy
-            if not p['z'] or x<1 or not clear(p['z'],x,y) or any(m['z']==p['z'] and m['hp'] and dist(m,x,y)==0 for m in mobs):break
+            if doorway(p['z'],x,y) or not p['z'] or x<1 or not clear(p['z'],x,y) or any(m['z']==p['z'] and m['hp'] and dist(m,x,y)==0 for m in mobs):break
             p.update(x=x,y=y)
     else:
         targets=nearby(p,4 if gong or j>=3 else 3 if j==1 and i in (2,3) else 1)
@@ -533,17 +586,25 @@ def act(t,d,now):
             p['bag'][13]-=1;revive(t,p,now,'charm');return '부활부적 사용'
         if a not in ('chat','sync','join','step','turn','leave',''):return '혼령 · T 귀환 / U 부적 / 일행 부활 대기'
     if a=='aid':
-        if p['z'] or not p['job'] or dist(p,*npcs[masters[p['job']]][:2])>2:return '사부를 찾아가세요.'
+        if not p['job'] or not near_npc(p,masters[p['job']]):return '사부를 찾아가세요.'
         if p['coin']>=5 or p['pot']>=5:return '약값이 부족할 때 다시 오세요.'
         p['pot']=5;save(t,p);return '사부가 수련용 약초를 보충했습니다.'
     if a=='learn':return learn(t,p,int(d.get('i',0)))
     if a in ('buy','sell','forge'):return trade(t,p,a,int(d.get('i',0)))
+    if a=='bind':
+        i=d.get('i');v=d.get('value')
+        if type(i)!=int or i not in range(7):return '칸 확인'
+        if v is not None and (type(v)!=int or not (v in p['arts'] or -6<=v<0)):return '기술을 먼저 배우세요.'
+        p['bar'][i]=v;save(t,p);return '단축바 변경'
     if a=='equip':
         slot=d.get('slot')
         if type(slot)!=int or not 0<=slot<=2:return '장비 칸을 확인하세요.'
         choices=[0]+[i for i in p['owned'] if slots[i]==slot]
         if len(choices)==1:return '아직 해당 장비가 없습니다.'
         index=(choices.index(p['slots'][slot])+1)%len(choices)
+        if 'item' in d:
+            if d['item'] not in choices:return '소지하지 않은 장비입니다.'
+            index=choices.index(d['item'])
         p['slots'][slot]=choices[index]
         if slot==0:p['armed']=True
         save(t,p)
@@ -579,14 +640,17 @@ def act(t,d,now):
         if a=='turn' or now-p['move']<.133:return ''
         dx,dy=directions[f];x,y=p['x']+dx,p['y']+dy
         if p['death'] and (abs(p['death'][1]-x)+abs(p['death'][2]-y)>4 or x==0):return '혼령은 네 칸 안에서만 움직입니다.'
-        if not p['z'] and (x,y) in [(7,3),(7,12)]:
-            return adventure(t,p,dict(a='travel',i=4 if y==3 else 5),now)
+        gate=doorway(p['z'],x,y)
+        if gate:
+            if p['death']:return '혼령은 경계를 넘지 못합니다.'
+            _,_,z,u,v=gate
+            if minimum[z]>p['lv']:return str(minimum[z])+'성부터 입장 가능합니다.'
+            p.update(z=z,x=u,y=v,move=now)
+            save(t,p);return ''
         if not clear(p['z'],x,y):return ''
         if p['z'] and any(m['z']==p['z'] and m['hp'] and (m['x'],m['y'])==(x,y) for m in mobs):return ''
-        if (x,y)==((0,7) if p['z'] else (14,7)):
-            p.update(z=0 if p['z'] else 1,x=13 if p['z'] else 1,y=7)
-        else:p.update(x=x,y=y)
-        p['move']=now
+        p.update(x=x,y=y,move=now)
+        save(t,p)
         if not p['death'] and p['grave'] and p['grave'][:3]==[p['z'],x,y]:
             grow(p,p['grave'][3]);p['grave']=None;save(t,p);return '묘비 회수 · 잃은 경험치 절반 복원'
     if a in ('hit','spell') and now-p['atk']>(.34 if a=='spell' else 1):
@@ -620,15 +684,20 @@ def act(t,d,now):
         p.update(pose='take',posed=now,reachItem=False,pickupFace=p['face'])
         items=[e for e in drops if e['owner']==p['id'] and p['z']==e['z'] and dist(p,e['x'],e['y'])<=1]
         if not items:return '발밑이나 바로 옆에 물건이 없습니다.'
+        if 'at' in d:items=[e for e in items if [e['x'],e['y']]==d['at']]
+        if not items:return '이미 주운 아이템입니다.'
         if not d.get('all'):items=items[:1]
         delta=(items[0]['x']-p['x'],items[0]['y']-p['y'])
         p['pickupFace']=directions.index(delta) if delta in directions else p['face']
         p['reachItem']=True
+        name=d.get('name')
         for e in items:
-            grant(p,e.get('goods',[]));p['coin']+=e['money']
-            drops.remove(e)
-        n=len(items);save(t,p)
-        return '전리품 획득 · 엽전 '+str(sum(e['money'] for e in items))+'냥'
+            if not name or name=='엽전':p['coin']+=e['money'];e['money']=0
+            got=[g for g in e['goods'] if not name or g==name]
+            grant(p,got)
+            e['goods']=[g for g in e['goods'] if g not in got]
+            if not e['goods'] and not e['money']:drops.remove(e)
+        save(t,p);return ''
     if a=='weapon':
         p['armed']=not p['armed'];save(t,p);return '검을 찼습니다.' if p['armed'] else '검을 풀었습니다.'
     if a=='pot':
@@ -644,7 +713,7 @@ def act(t,d,now):
         save(t,p);return name+' 복용'
     if a in ('blade','quest','rest'):
         x,y,name=npcs[{'buy':1,'blade':2,'quest':0,'rest':0}[a]]
-        if p['z'] or dist(p,x,y)>2:return name+' 가까이 다가가세요.'
+        if not near_npc(p,{'blade':2,'quest':0,'rest':0}[a]):return name+' 가까이 다가가세요.'
         if a=='quest':
             if p['quest']:return '이미 받은 보상입니다.'
             if p['shard']<3:return '달조각 세 개를 모아 오세요.'
@@ -671,5 +740,8 @@ def play(t,d,look,design=None):
         p=users[t]
         data=dict(me=p|stats(p)|dict(points=p['training']//balance['xpPerPoint'],need=need[min(99,p['lv'])],school=[skill_data(p['job'],i)|dict(check= requirements(p,i)) for i in [0,1,2,3,4]+([10] if p['job']==4 else [])] if p['job'] else []),terrain=[sorted(pond),sorted(stream),props] if d.get('a')=='join' else None,party=[{k:q[k] for k in ('id','name','hp','lv','job','z','mp','x','y')} for q in members(p)],players=[view(q,now) for q in users.values() if q['z']==p['z']],count=len(users),chat=chat,now=now,npcs=npcs,grove=grove if not d.get("a") or d.get("a")=="join" else None,
                   mobs=[dict(m,flash=now-m['hit']<.23) for m in mobs if p['z']==m['z'] and m['hp']],drops=[e for e in drops if e['z']==p['z'] and e['owner']==p['id']],notice=notice)
+        if d.get('a')=='join':
+            data['city']=dict(roads=roads,names=districts,residents=residents,minimum=minimum,
+                walk=[[[x,y] for x in range(28) for y in range(18) if clear(z,x,y)] for z in range(len(roads))])
     else:data=dict(notice=notice or '다시 입장해 주세요')
     return data

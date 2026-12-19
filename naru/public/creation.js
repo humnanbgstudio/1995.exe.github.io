@@ -1,7 +1,7 @@
 const nickname=document.querySelector('#nickname')
 const draft={body:0,hair:0,face:0,skin:0,ink:0,cloth:0}
 const options=[
- ['body','체형',['남','여']],['hair','머리 모양',['단정','가르마','묶음','상투','잔머리','늘임']],
+ ['body','옷깃',['솔빛','연지']],['hair','댕기',['기본','금빛','묶음','홍색','옥색','미색']],
  ['face','얼굴',['온화','예리','당당','굳셈','장난','차분']],
  ['skin','피부색',['살구','햇살','황토','밤빛']],['ink','머리색',['먹빛','밤색','남빛','적갈','은빛']],
  ['cloth','옷 색',['삼베','쪽빛','쑥색','연지','자주','황토']]]
@@ -21,7 +21,7 @@ function creator(){
  for(let j=0;j<4;j++){
   let x=129+j%2*93,y=218+Math.floor(j/2)*103
   c.save();c.translate(x,y);c.scale(2,2);shade(0,0,10,3)
-  play.actor(0,0,j,0,[0,0,draft.hair,draft,0]);c.restore()
+  traveler.draw(0,0,j,{weapon:1},[0,2,draft.hair,draft]);c.restore()
  }
  options.forEach(([key,label,list],i)=>{
   const y=117+35*i

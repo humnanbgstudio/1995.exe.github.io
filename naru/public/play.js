@@ -149,7 +149,7 @@ const play=(()=>{
  function player(x,y,p,f,t,dt,active,pose,age,ms){
   const own=p.id===me.id,parts=gear(own?me:p)
   const em=own&&ms<until?mood:({웃음:'4',울음:'6',분노:'5',놀람:'7',앉기:'8',잠:'8'})[p.emote]
-  const hurt=ms-(moving.get(p.id)?.hurt??-999)-200
+  const hurt=ms-(moving.get(p.id)?.hurt??-999)-160
   const walking=t>=0&&t<1,odd=(p.x+p.y)&1
   shade(x,y,10,3)
   if(window.legacy&&own){
@@ -171,7 +171,13 @@ const play=(()=>{
    const [dx,dy]=[[0,1],[-1,0],[1,0],[0,-1]][f]
    x-=dx*2;y-=dy*2;c.filter='brightness(1.4)'
   }
-  actor(x,y,f,a,parts,em,p.atk>0&&s.now-p.atk<3);c.restore()
+  const elapsed=ms-(moving.get(p.id)?.at??-1000)
+  const take=pose==='take'?Math.max(0,Math.min(1,age/.11,(.4-age)/.13)):pose==='bow'?.75:em==='8'?1:0
+  traveler.draw(x,y,f,{
+   ...traveler.walk(odd,t,elapsed),weapon:parts[1]===3?2:parts[1]?1:0,
+   attack:active?dt:Infinity,take,wave:a===18?1:a===19?-1:0,
+   hurt:Math.max(0,1-Math.abs(hurt-45)/80)*3
+  },parts);c.restore()
   if(p.emote){
    const icon={웃음:'^^',울음:'ㅠㅠ',분노:'♨',놀람:'!',하트:'♥',인사:'꾸벅',춤:'♪',앉기:'…',잠:'Zz',박수:'짝!'}[p.emote]
    txt(x+19,y-40,icon,['하트','분노'].includes(p.emote)?'#ff7771':G,12,true,true)
@@ -182,21 +188,21 @@ const play=(()=>{
   shade(x,y,10,3);stamp('residents',t<155||t>580&&t<730?1:t<=580?2:0,i,x,y)
  }
  function animal(m,x,y,t,ms,death){
-  const dt=death??(ms-(moving.get(m.id)?.hurt??-999)),hit=dt>=200&&dt<305
-  const fallen=dt>=305&&death!=null
+  const dt=death??(ms-(moving.get(m.id)?.hurt??-999)),hit=dt>=160&&dt<265
+  const fallen=dt>=265&&death!=null
   const a=fallen?5:hit?4:t<1?1+Math.floor(t*3):((ms+m.id*911)%2100<310?1:0)
   const d=m.face===1?-1:1
   shade(x,y,8,2)
   c.save();const lunge=Math.max(0,1-(s.now-m.attack)/.25)
   const scale=m.k>=5?1:1.25
-  const collapse=fallen?Math.min(3,1+Math.floor((dt-305)/66)):0
+  const collapse=fallen?Math.min(3,1+Math.floor((dt-265)/66)):0
   c.translate(x+(hit?-3*d:0)+Math.round(d*lunge*4),y);c.scale(d*scale,scale*(1-collapse*.23))
   if(hit&&dt<264)c.filter='brightness(1.55)'
   if(m.k>=5)predator(m.k===6,a,m,ms)
   else stamp('animals',collapse===3?5:fallen?4:a,m.k===3?1:0,0,0)
   c.restore()
   if(m.k>=5&&!death)txt(x,y-36,beasts[m.k],'#ffb6a1',12,true,true)
-  if(!death&&dt>200&&dt<1650){box(x-11,y-32,23,4,D);box(x-10,y-31,Math.ceil(21*m.hp/m.maxhp),2,G)}
+  if(!death&&dt>=160&&dt<1650){box(x-11,y-32,23,4,D);box(x-10,y-31,Math.ceil(21*m.hp/m.maxhp),2,G)}
  }
  function bubbles(messages,avoid){
   const placed=[]
