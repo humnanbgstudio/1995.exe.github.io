@@ -138,8 +138,8 @@ function titleScreen(ms){
  if(solo){
   txt(210,450,'진행 기록은 이 브라우저에 저장됩니다',G,12,true,true)
   bevel(468,436,150,26,'#251e32','#ae7661','#140e21')
-  txt(543,454,'1995.exe  바탕화면 ↗',P,12,true)
-  button(468,436,150,26,()=>window.top.location.href=new URL("../../desktop.html",location.href).href)
+  txt(543,454,'1995.exe  DOS 복귀',P,12,true)
+  button(468,436,150,26,()=>window.top.location.href=new URL("../../",location.href).href)
  }
 }
 function selectTitle(i){
