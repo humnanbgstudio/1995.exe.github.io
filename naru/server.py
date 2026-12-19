@@ -1,0 +1,147 @@
+import json, os, random, re, secrets, sqlite3, threading, time
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.cookies import SimpleCookie
+from pathlib import Path
+ROOT=Path(__file__).resolve().parent
+db=sqlite3.connect(os.environ.get('YEOUL_DB',ROOT/'play03.sqlite'),check_same_thread=False)
+db.execute('CREATE TABLE IF NOT EXISTS hero(token TEXT PRIMARY KEY, data TEXT)')
+lock=threading.Lock()
+from public import world
+from public.world import users, mobs, leave, save
+
+def load_hero(token):
+    row=db.execute('SELECT data FROM hero WHERE token=?',(token,)).fetchone()
+    return row[0] if row else None
+
+def store_hero(token,data):
+    db.execute('INSERT OR REPLACE INTO hero VALUES(?,?)',(token,data))
+    db.commit()
+
+world.load_hero=load_hero
+world.store_hero=store_hero
+
+import hashlib
+from collections import deque
+db.execute('''CREATE TABLE IF NOT EXISTS accounts(
+    login TEXT PRIMARY KEY, salt BLOB, password BLOB, hero_id TEXT UNIQUE)''')
+db.execute("""CREATE TABLE IF NOT EXISTS characters(
+    hero_id TEXT PRIMARY KEY, look INTEGER NOT NULL CHECK(look BETWEEN 0 AND 2))""")
+def character(token):
+    row=db.execute('SELECT look FROM characters WHERE hero_id=?',(token,)).fetchone()
+    return row[0] if row else None
+
+sessions={}
+attempts={}
+auth_lock=threading.Lock()
+
+def session(cookie):
+    token,until=sessions.get(cookie,('',0))
+    return token if until>time.monotonic() else ''
+
+def revoke(token):
+    for key,(owner,end) in list(sessions.items()):
+        if owner==token or end<=time.monotonic():sessions.pop(key,None)
+    if token in users:
+        p=users.pop(token)
+        leave(p)
+        save(token,p)
+
+def authenticate(d,c,ip):
+    # Serialized separately so password hashing never blocks the simulation lock.
+    action=d['a']
+    sid=c['naru'].value if 'naru' in c else ''
+    old=c['yeoul'].value if 'yeoul' in c else ''
+    now=time.monotonic()
+    if action=='choose':
+        look=d.get('look')
+        if type(look) is not int or not 0<=look<=2:raise ValueError
+        with lock:
+            token=session(sid)
+            if not token:return dict(authRequired=True),None
+            with db:
+                db.execute('INSERT OR IGNORE INTO characters VALUES(?,?)',(token,look))
+            return dict(ok=True,look=character(token)),None
+    if action=='logout':
+        with lock:revoke(session(sid))
+        return dict(ok=True),''
+    if action not in ('login','signup'):raise ValueError
+    recent=attempts.setdefault(ip,deque())
+    while recent and recent[0]<now-60:recent.popleft()
+    if len(recent)>=12:return dict(error='잠시 후 다시 시도하세요. 1분에 12회까지 가능합니다.'),None
+    recent.append(now)
+    login=d.get('login','').strip().lower()
+    pw=d.get('password','')
+    if not isinstance(pw,str) or not 8<=len(pw)<=128:
+        return dict(error='비밀번호는 8~128자로 입력하세요.'),None
+    if not re.fullmatch('[가-힣a-z0-9_]{3,18}',login):
+        return dict(error='아이디는 한글·영문·숫자·밑줄 3~18자입니다.'),None
+    with lock:
+        row=db.execute('SELECT salt,password,hero_id FROM accounts WHERE login=?',(login,)).fetchone()
+    salt=row[0] if action=='login' and row else secrets.token_bytes(16)
+    hashed=hashlib.pbkdf2_hmac('sha256',pw.encode(),salt,600000)
+    result=dict(ok=True)
+    with lock:
+        if action=='login':
+            if not row or not secrets.compare_digest(row[1],hashed):
+                return dict(error='아이디 또는 비밀번호를 확인하세요.'),None
+            token=row[2]
+        else:
+            if row:return dict(error='이미 사용 중인 아이디입니다.'),None
+            token=secrets.token_hex(32)
+            if old and db.execute('SELECT 1 FROM hero WHERE token=? AND NOT EXISTS(SELECT 1 FROM accounts WHERE hero_id=?)',(old,old)).fetchone():
+                token=old
+            db.execute('INSERT INTO accounts(login,salt,password,hero_id) VALUES(?,?,?,?)',(login,salt,hashed,token))
+            db.commit()
+        revoke(session(sid))
+        revoke(token)
+        new=secrets.token_urlsafe(32)
+        sessions[new]=(token,now+86400)
+        result['look']=character(token)
+        return result,new
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self,*args,**kw):super().__init__(*args,directory=str(ROOT/'public'),**kw)
+    def log_message(self,*args):pass
+    def do_GET(self):
+        if self.path.split('?')[0] in ('/','/index.html'):
+            body=(ROOT/'public/index.html').read_bytes().replace(b'data-mode="solo"',b'data-mode="server"')
+            self.send_response(200)
+            self.send_header('Content-Type','text/html; charset=utf-8')
+            self.send_header('Cache-Control','no-store')
+            self.send_header('Content-Length',str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        super().do_GET()
+    def do_POST(self):
+        if self.path not in ('/play','/account') or self.headers.get('Content-Type')!='application/json' or self.headers.get('Sec-Fetch-Site','same-origin')!='same-origin':return self.send_error(403)
+        try:
+            n=int(self.headers['Content-Length'])
+            if not 0<n<1024:raise ValueError
+            d=json.loads(self.rfile.read(n))
+            c=SimpleCookie(self.headers.get('Cookie',''))
+            if self.path=='/account':
+                with auth_lock:result,new=authenticate(d,c,self.client_address[0])
+                return self.reply(result,new)
+            sid=c['naru'].value if 'naru' in c else ''
+            with lock:
+                t=session(sid)
+                if not t:return self.reply(dict(authRequired=True))
+                look=character(t)
+                if look is None:return self.reply(dict(needsLook=True))
+                data=world.play(t,d,look)
+                body=json.dumps(data,ensure_ascii=False).encode()
+        except (ValueError,KeyError,TypeError,AttributeError):return self.send_error(400)
+        self.reply(body)
+    def reply(self,data,cookie=None):
+        body=data if isinstance(data,bytes) else json.dumps(data,ensure_ascii=False).encode()
+        self.send_response(200)
+        self.send_header('Cache-Control','no-store')
+        if cookie is not None:
+            self.send_header('Set-Cookie',f'naru={cookie}; Path=/; Max-Age={86400 if cookie else 0}; HttpOnly; SameSite=Strict')
+        self.send_header('Content-Type','application/json')
+        self.send_header('Content-Length',str(len(body)))
+        self.end_headers();self.wfile.write(body)
+if __name__=='__main__':
+    host=os.environ.get('YEOUL_HOST','127.0.0.1')
+    ThreadingHTTPServer((host,int(os.environ.get('PORT',8203))),Handler).serve_forever()
