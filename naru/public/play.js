@@ -2,7 +2,7 @@ const itemNames=['기본','나뭇가지','철검','수련복','가죽갑옷','�
 // Shared atlas coordinates. Every layer has the same foot anchor.
 const play=(()=>{
  const images={}
- for(const key of ['head','legs','coat','blade','residents','animals','old']){
+ for(const key of ['head','legs','coat','blade','residents','old']){
   const img=images[key]=new Image()
   img.src=key+'.png'
  }
@@ -188,23 +188,6 @@ const play=(()=>{
   const t=(ms+1331*i)%[3200,4100,2010,5360,1770,3800][i]
   shade(x,y,10,3);stamp('residents',t<155||t>580&&t<730?1:t<=580?2:0,i,x,y)
  }
- function animal(m,x,y,t,ms,death){
-  const dt=death??(ms-(moving.get(m.id)?.hurt??-999)),hit=dt>=160&&dt<265
-  const fallen=dt>=265&&death!=null
-  const a=fallen?5:hit?4:t<1?1+Math.floor(t*3):((ms+m.id*911)%2100<310?1:0)
-  const d=m.face===1?-1:1
-  shade(x,y,8,2)
-  c.save();const lunge=Math.max(0,1-(s.now-m.attack)/.25)
-  const scale=m.k>=5?1:1.25
-  const collapse=fallen?Math.min(3,1+Math.floor((dt-265)/66)):0
-  c.translate(x+(hit?-4*d:0)+Math.round(d*lunge*4),y+(fallen?1:hit?-2:0));c.scale(d*scale,scale*(1-collapse*.23))
-  if(hit&&dt<264)c.filter='brightness(1.55)'
-  if(m.k>=5)predator(m.k===6,a,m,ms)
-  else stamp('animals',collapse===3?5:fallen?4:a,m.k===3?1:0,0,0)
-  c.restore()
-  if(m.k>=5&&!death)txt(x,y-36,beasts[m.k],'#ffb6a1',12,true,true)
-  if(!death&&dt>=160&&dt<1650){box(x-11,y-32,23,4,D);box(x-10,y-31,Math.ceil(21*m.hp/m.maxhp),2,G)}
- }
  function bubbles(messages,avoid){
   const placed=[]
   for(const [x,y,msg] of messages){
@@ -219,5 +202,5 @@ const play=(()=>{
    placed.push(best[2]);bubble(best[0],best[1],msg)
   }
  }
- return {player,npc,animal,bubbles,key,panel,actor}
+ return {player,npc,bubbles,key,panel,actor}
 })()

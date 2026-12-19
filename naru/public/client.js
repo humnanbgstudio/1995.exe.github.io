@@ -93,9 +93,9 @@ function stats(){
  for(let i=0;i<3;i++){
   const y=106+i*45,found=p.book&(1<<i)
   bevel(451,y,40,40,found?'#758d6e':'#987f61',B,P)
-  c.save();c.translate(471,y+34);c.scale(1.28,1.28)
+  c.save();c.translate(471,y+34)
   if(!found)c.globalAlpha=.38
-  creature({k:i,face:0,attack:-100},0,0,1,performance.now())
+  drawMob({k:i,face:0,attack:-100},0,0,1,performance.now())
   c.restore()
   txt(499,y+15,['산토끼','불여우','그늘박쥐'][i])
   txt(499,y+32,found?'★ 모았어!':['달빛들판','달그늘 숲','숲 · 월식굴'][i],found?'#126343':'#804128')
@@ -280,7 +280,7 @@ canvas.onclick=e=>{
  buttons.slice().reverse().find(b=>x>=b.x&&y>=b.y&&x<b.x+b.w&&y<b.y+b.h)?.fn()
 }
 canvas.addEventListener('pointermove',e=>{
- if(!titleOpen||choosingLook||titleHelp||!form.hidden||(!e.movementX&&!e.movementY))return
+ if(!titleOpen||dialing||choosingLook||titleHelp||!form.hidden||(!e.movementX&&!e.movementY))return
  const x=e.offsetX*640/canvas.clientWidth,y=e.offsetY*480/canvas.clientHeight
  const idx=Math.floor((y-236)/33)
  if(x>=90&&x<=330&&idx>=0&&idx<5)choice=idx

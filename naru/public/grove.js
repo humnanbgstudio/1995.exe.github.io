@@ -81,64 +81,6 @@ function tween(p,ms){
  if(o){x=Math.round(o.x+(x-o.x)*u);y=Math.round(o.y+(y-o.y)*u)}
  return [x,y,t]
 }
-function creature(m,x,y,t,ms){
- let f=m.face,d=f===1?-1:1,side=f===1||f===2,back=f===3
- if(m.k>=13)return frontierBeast(m,x,y,t,ms)
- if(m.k>=7)return wild(m,x,y,t,ms)
- if([0,3,5,6].includes(m.k))return play.animal(m,x,y,t,ms)
- const hit=ms-(moving.get(m.id)?.hurt??-999)-160,pounce=Math.max(0,1-(s.now-m.attack)/.28)
- const h=Math.round(Math.sin(t*Math.PI)*4+pounce*3)
- shade(x,y,9,3)
- c.save();c.translate(x+(side?d*pounce*6:0),y-h+(side?0:back?-pounce*4:pounce*4));c.scale(d*.5,.5)
- if(m.k===4){c.scale(1.9,1.9);m={...m,k:2,boss:true}}
- const a=m.k===3?'#ce8345':m.k===1?'#d88135':m.k===2?'#8b7599':'#d4c9ad',b=m.k===3?'#7e4027':m.k===1?'#86432b':m.k===2?'#443454':'#897a6f',w=m.k===2?'#ead5ef':'#fff0cd'
- if(hit>=0&&hit<115)c.globalAlpha=.65
- if(m.k===2){
- for(let j of [-1,1]){
- for(let i=0;i<21;i++){
- let q=Math.round(Math.cos(ms*.012)*i*.55)
- box(j*(9+i),-26+q,2,21-i,D);box(j*(9+i),-24+q,2,Math.max(1,16-i),b);dot(j*(9+i),-23+q,a)
- }}
- c.translate(0,-6+Math.round(3*Math.sin(ms*.009)))
- }else if(m.k===3){
- for(let i=0;i<32;i++){
-  const u=-12-Math.round(11*Math.sin(i*.14)),v=-9-i
-  disk(u,v,6,5,D);disk(u,v,5,4,a);box(u-3,v,2,2,'#ffe19f')
- }
- }else if(m.k===1){
- for(let j=0;j<17;j++){
- let v=-9-Math.round(j*j*.077+Math.sin(ms*.005)*3),u=-9-j
- disk(u,v,5,6,D);disk(u,v,4,5,j>12?w:a);dot(u,v-4,w)
- }}
- for(let j of [-1,1]){disk(7*j,-2,5,2,D);disk(7*j,-3,4,1,w)}
- disk(0,-12,side?16:12,11,D);disk(-1,-13,side?15:11,10,b);disk(-2,-15,side?13:9,8,a)
- if(m.k===0){disk(-11,-9,5,5,b);disk(-12,-10,4,4,w)}
- let u=side?10:0
- for(let j of [-1,1]){
- let rise=m.k===0?15:8
- for(let i=0;i<rise;i++){
- let e=u+j*(5+Math.round(i*.32)),v=-27-i+Math.round(h*i*.1)
- box(e-3,v,7,3,D);box(e-2,v+1,5,2,a);box(e-1,v+1,2,2,'#bf7256')
- }}
- disk(u,-22,14,12,D);disk(u,-22,13,11,a);disk(u-3,-27,6,4,w)
- disk(u,-19,12,7,m.k===0?'#fff5e3':a)
- if(!back){
- disk(u+(side?7:0),-17,side?6:7,4,w)
- for(let j of side?[1]:[-1,1]){
- disk(u+6*j,-22,2,3,D);box(u+6*j-1,-24,2,2,'#fff')
- disk(u+(side?2:10*j),-18,3,1,'#ff8974')
- }
- box(u+(side?10:-1),-19,3,2,D)
- }
- if(m.boss){
- box(u-10,-34,21,4,G)
- for(let i of [-8,0,8]){box(u+i-2,-39,5,7,'#ffbc40');disk(u+i,-39,2,2,'#ff6063')}
- }
- c.restore()
- if(m.boss)txt(x,y-54,'월식왕',G,12,true,true)
- if(m.boss)y+=32
- if(m.boss||hit>=0&&hit<1450){box(x-11,y-27,23,4,D);box(x-10,y-26,Math.ceil(21*m.hp/m.maxhp),2,'#ecd055')}
-}
 function moment(x,y,ms,e){
  let dt=ms-e.at-160
  if(dt<0||dt>510)return
@@ -277,8 +219,7 @@ function field(ms){
   const [x,y]=pos(e),dt=ms-e.at
   stack.push({foot:y,paint(){
    c.save();c.globalAlpha=Math.min(1,(510-dt)/125)
-   if([0,3,5,6].includes(e.fallen.k))play.animal(e.fallen,x,y,1,ms,dt)
-   else creature(e.fallen,x,y,1,ms)
+   drawMob(e.fallen,x,y,1,ms,dt)
    c.restore()
   }})
  }
@@ -302,7 +243,7 @@ function field(ms){
  }
  if(p.k!=null){
  if(sparks.some(e=>e.fallen&&e.x===p.x&&e.y===p.y&&ms-e.at<510))continue
- drawMob(p,x,y,t,ms)
+ drawMob(p,x,y,t,ms,null,p===focus)
  continue
  }
  avoid.push([x-left-22,y-top-63,x-left+22,y-top-27])
@@ -365,11 +306,12 @@ function field(ms){
    // Side ticks locate a target hidden behind the player's shoulders.
    for(const sign of [-1,1]){box(x+sign*16-1,y-9,3,7,G);box(x+sign*14-1,y-9,3,2,G)}
   }
-  let v=Math.max(top+18,y-(focus.rat==='거대쥐'?47:32))
+  let v=Math.max(top+18,y-mobHeight(focus))
   while(names.some(([a,b])=>Math.abs(a-x)<65&&Math.abs(b-v)<16))v-=16
   if(v<top+16)v=Math.min(top+305,y+23)
   box(x-14,v,29,5,D);box(x-13,v+1,Math.ceil(27*focus.hp/focus.maxhp),3,'#fb7350')
-  txt(x,v-2,focus.rat||beasts[focus.k]||'적',P,11,true,true)
+  const ward=focus.k===12&&s.mobs.some(q=>q.k===11)
+  txt(x,v-2,(focus.rat||beasts[focus.k]||'적')+(ward?' [결계]':''),P,11,true,true)
  }
  for(let j=sparks.length-1;j>=0;j--){
  let e=sparks[j],[x,y]=pos(e)
@@ -400,15 +342,4 @@ function field(ms){
 
 
  c.restore()
-}
-
-function drawMob(p,x,y,t,ms){
- if(p.rat){
-  c.save();c.translate(x,y)
-  const scale=({'거대쥐':1.9,'붉은쥐':1.32,'회색쥐':1.15,'새끼들쥐':.84})[p.rat]||1
-  c.scale(scale,scale)
-  if(p.rat==='회색쥐')c.filter='grayscale(1)'
-  if(p.rat==='붉은쥐')c.filter='saturate(3) hue-rotate(-20deg)'
-  creature(p,0,0,t,ms);c.restore()
- }else creature(p,x,y,t,ms)
 }

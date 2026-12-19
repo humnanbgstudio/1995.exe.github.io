@@ -92,45 +92,6 @@ function reed(x,y){
  line(x,y,x+2,y-h,'#544d31');box(x+1,y-h-4,3,6,'#e6c68a')
  line(x,y,x-4,y-10,'#647035');line(x+1,y,x+7,y-12,'#d3be6f')
 }
-function wild(m,x,y,t,ms){
- const boss=m.k===9||m.k===12,fire=m.k>=10
- const dark=fire?'#522632':'#234050',mid=fire?'#a6452d':'#38848c',light=fire?'#ffaf42':'#8ae1d8'
- const bob=Math.round(Math.sin(ms/160)*2)
- shade(x,y,boss?19:10,4)
- c.save();c.translate(x,y-bob);if(m.face===1)c.scale(-1,1)
- if(ms-moving.get(m.id)?.hurt>=160&&ms-moving.get(m.id)?.hurt<265)c.filter='brightness(1.6)'
- if(m.k===7){
-  for(let i=0;i<=21;i++){
-   const u=Math.round(Math.sin(i/4+ms/320)*6)
-   box(u-4,-i,8,2,dark);box(u-3,-i,5,1,i%4?mid:light)
-   if(i===21){disk(u,-i,7,5,dark);box(u,-i-3,6,3,mid);dot(u+3,-i-2,G);box(u+6,-i,4,1,'#ec6150')}
-  }
- }else if(m.k===8){
-  line(-21,-6,-3,-10,D);line(-21,-7,-3,-11,'#724433')
-  disk(-2,-10,14,8,'#513232');disk(0,-10,10,6,'#b67745')
-  for(const i of [-7,6])box(i,-6,4,6,D)
-  disk(9,-19,9,8,'#643921');disk(10,-17,7,5,'#e8c894');box(12,-23,2,3,D);box(15,-19,3,2,D)
- }else{
-  if(boss)c.scale(1.5,1.5)
-  for(let i=-10;i<=10;i++){
-   const h=22-Math.abs(i)+((i*i+Math.floor(ms/150))%6)
-   box(i,-h-5,1,h,dark);box(i,-h,1,h-4,mid);box(i,-h+5,1,8,light)
-  }
-  if(m.k!==11){
-   for(const i of [-1,1]){
-    line(i*6,-22,i*12,-32,G);box(i*6-2,-18,5,3,D)
-    box(i*13-3,-13+bob,6,9,dark);box(i*13-2,-11+bob,4,3,light)
-   }
-   box(-4,-11,8,3,dark);box(-6,-7,12,3,G)
-   if(boss){bevel(-12,-27,24,6,dark,G,D);gem(0,-26);box(17,-32,2,32,G);disk(18,-32,4,4,light)}
-  }
- }
- c.restore()
- const v=y-(boss?60:37)
- txt(x,v,beasts[m.k]+(m.k===12&&s.mobs.some(q=>q.k===11)?' [결계]':''),boss?G:P,12,true,true)
- box(x-15,v+3,30,3,D);box(x-15,v+3,Math.ceil(m.hp/m.maxhp*30),2,light)
-}
-
 function journey(){
  const current=jobs[me.job],teacher=masters[me.job]
  const next=me.school.find((r,i)=>r.lv<=20&&!me.arts.includes(i))

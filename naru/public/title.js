@@ -101,6 +101,7 @@ function night(){
 function titleScreen(ms){
  if(!backdrop)backdrop=layer(640,480,night)
  c.drawImage(backdrop,0,0)
+ if(dialing)return modemScreen(ms)
  if(choosingLook)return villager.menu()
  for(let i=0;i<46;i++){
   let y=301+i*1.48
@@ -134,7 +135,7 @@ function titleScreen(ms){
  })
  txt(210,435,launchMessage||'↑ ↓ 선택    Enter 결정',P,12,true,true)
  txt(210,456,launcher?'두 모드의 계정과 저장은 별개입니다.':solo?'기존 1인 저장은 같은 브라우저에서 열립니다.':'친구와 같은 서버에서 파티를 맺어 보세요.',G,12,true,true)
- bevel(15,13,123,22,'#211c2d','#bb905c',D);txt(76,29,'저문성  v0.85',G,13,true)
+ bevel(15,13,123,22,'#211c2d','#bb905c',D);txt(76,29,'저문성  v0.85.1',G,13,true)
  if(!launcher&&location.protocol==='https:'){
   bevel(447,431,174,29,'#251e32','#ae7661','#140e21')
   txt(534,451,'모드 선택으로 돌아가기',P,12,true)
@@ -142,9 +143,10 @@ function titleScreen(ms){
  }
 }
 function selectTitle(i){
+ if(dialing)return
  choice=i
  if(launcher){
-  if(i===0)sharedWorld()
+  if(i===0)return sharedWorld()
   if(i===1)location.assign('?solo=1')
   if(i===2)titleHelp=true
   if(i===3)muted=!muted
@@ -157,6 +159,11 @@ function selectTitle(i){
  if(!muted)tone(523,659,.15)
 }
 function titleKey(k){
+ if(dialing){
+  if(k==='Escape')hangup()
+  if(k==='Space'||k==='Enter')finishCall()
+  return
+ }
  if(choosingLook)return villager.keyboard(k)
  if(titleHelp){if(['Escape','Enter','Space'].includes(k))titleHelp=false;return}
  if(k==='ArrowUp'||k==='ArrowDown')choice=(choice+(k==='ArrowUp'?4:1))%5
