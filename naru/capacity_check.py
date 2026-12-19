@@ -1,5 +1,9 @@
-"""Bounded loopback benchmark. Uses a disposable DB and test sessions."""
-import http.client,json,os,random,resource,statistics,tempfile,threading,time
+"""Bounded loopback benchmark for disposable Linux network namespaces.
+
+Use a private namespace with only lo brought up. Drop privileges before
+running this script. A temporary DB alone does not isolate connection tracking.
+"""
+import http.client,json,os,random,resource,socket,statistics,sys,tempfile,threading,time
 
 def trial(n,seconds=10):
     from public import world as w
@@ -51,6 +55,10 @@ def trial(n,seconds=10):
     return times[int(.95*len(times))]<250 and all(b for t,b in rows)
 
 if __name__=='__main__':
+    if not sys.platform.startswith('linux') or {name for _,name in socket.if_nameindex()}!={'lo'}:
+        raise SystemExit('Run inside an isolated Linux network namespace with loopback only.')
+    if os.geteuid()==0:
+        raise SystemExit('Drop privileges before running the benchmark.')
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['YEOUL_DB']=tmp+'/test.db'
         os.environ.pop('NARU_PROXY',None)
