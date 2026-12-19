@@ -4,6 +4,9 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 db=sqlite3.connect(os.environ.get('YEOUL_DB',ROOT/'play03.sqlite'),check_same_thread=False)
+# Full durability, one journal sync per write on persistent databases.
+db.execute('PRAGMA journal_mode=WAL')
+db.execute('PRAGMA synchronous=FULL')
 db.execute('CREATE TABLE IF NOT EXISTS hero(token TEXT PRIMARY KEY, data TEXT)')
 db.execute('CREATE TABLE IF NOT EXISTS hero_v04(token TEXT PRIMARY KEY, data TEXT)')
 proxy=os.environ.get('NARU_PROXY')=='1'
@@ -120,6 +123,15 @@ def authenticate(d,c,ip):
         result['look']=character(token)
         return result,new
 
+def command(sid,d,nearby=False):
+    # Called under lock from either transport. Recheck revocation every turn.
+    t=session(sid)
+    if not t:return dict(authRequired=True)
+    look=users[t]['look'] if t in users else character(t)
+    if look is None:return dict(needsLook=True)
+    row=db.execute('SELECT data FROM designs WHERE hero_id=?',(t,)).fetchone() if t not in users else None
+    return world.play(t,d,look,json.loads(row[0]) if row else None,nearby=nearby)
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self,*args,**kw):super().__init__(*args,directory=str(ROOT/'public'),**kw)
     def log_message(self,*args):pass
@@ -128,6 +140,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_error(404)
         if self.path.split('?')[0] in ('/','/index.html'):
             body=(ROOT/'public/index.html').read_bytes().replace(b'data-mode="solo"',b'data-mode="server"')
+            if proxy and os.environ.get('NARU_STREAM')=='1':body=body.replace(b'data-mode="server"',b'data-mode="server" data-stream="1"')
             self.send_response(200)
             self.send_header('Content-Type','text/html; charset=utf-8')
             self.send_header('Cache-Control','no-store')
@@ -150,13 +163,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(result,new)
             sid=c['naru'].value if 'naru' in c else ''
             with lock:
-                t=session(sid)
-                if not t:return self.reply(dict(authRequired=True))
-                look=character(t)
-                if look is None:return self.reply(dict(needsLook=True))
-                row=db.execute('SELECT data FROM designs WHERE hero_id=?',(t,)).fetchone() if t not in users else None
-                data=world.play(t,d,look,json.loads(row[0]) if row else None)
-                body=json.dumps(data,ensure_ascii=False).encode()
+                body=json.dumps(command(sid,d),ensure_ascii=False).encode()
         except (ValueError,KeyError,TypeError,AttributeError):return self.send_error(400)
         self.reply(body)
     def reply(self,data,cookie=None):
@@ -171,4 +178,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers();self.wfile.write(body)
 if __name__=='__main__':
     host=os.environ.get('YEOUL_HOST','127.0.0.1')
-    ThreadingHTTPServer((host,int(os.environ.get('PORT',8203))),Handler).serve_forever()
+    http=ThreadingHTTPServer((host,int(os.environ.get('PORT',8203))),Handler)
+    if os.environ.get('NARU_STREAM')=='1':
+        import asyncio,sys,stream
+        async def main():
+            async with stream.listener(sys.modules[__name__],8204):
+                threading.Thread(target=http.serve_forever,daemon=True).start()
+                await asyncio.Future()
+        asyncio.run(main())
+    else:http.serve_forever()

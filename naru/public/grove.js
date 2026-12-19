@@ -145,7 +145,7 @@ function track(data,old){
  }}
  moving.set(p.id,o)
  }
- for(let p of s.mobs)if(!now.some(o=>o.id===p.id)){
+ for(let p of s.mobs)if(!p.far&&!now.some(o=>o.id===p.id)){
  sparks.push({at:ms,fallen:p,x:p.x,y:p.y,text:me.earned>old.earned?'획득':'✦',color:'#c2ff9c'})
  moving.delete(p.id);tone(550,220,.2,.035,.16)
  }
@@ -213,7 +213,7 @@ function field(ms){
  }
  const chars=me.z===2?canopies:locals().map(([i,x,y])=>({x,y,name:s.npcs[i][2],i}))
  let bubbles=[],avoid=[],names=[],overlays=[]
- const stack=[...chars,...s.players,...s.mobs].map(p=>{
+ const stack=[...chars,...s.players,...s.mobs.filter(m=>!m.far)].map(p=>{
   const point=tween(p,ms)
   return {p,point,foot:point[1]}
  })

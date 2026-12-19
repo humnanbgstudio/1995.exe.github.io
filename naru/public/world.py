@@ -934,7 +934,7 @@ def frontier_turn(m,now,t):
         damage(t,q,5+m['lv']//3,now)
     else:approach(m,(q['x'],q['y']))
 
-def tick(now):
+def tick(now,active=None):
     drops[:]=[b for b in drops if b['until']>now]
     if loot_sessions:
         owners={e['owner'] for e in drops}
@@ -967,6 +967,9 @@ def tick(now):
             rested=now-max(p['hit'],p['atk'],p['skill'],p['move'])>5
             p['mp']=min(limits(p)[1],p['mp']+stats(p)['regen']*(2 if rested else 1))
     for m in mobs:
+        if (active is not None and m['z'] not in active and m['hp'] and not m.get('ticks')
+                and not m.get('engaged') and not m.get('targetTiles') and not m.get('warn')):
+            continue
         if m['hp'] and m.get('ticks',0) and now>=m['venom']:
             m['ticks']-=1;m['venom']=now+1
             for u,q in users.items():
@@ -1541,9 +1544,21 @@ def party_view(p,now):
 def view(p,now):
     return {k:p[k] for k in ('x','y','lv','face','look','design','gear','blade','slots','hideHat','id','name','armed','spell','atk','hit','hp','pose','posed','bloom','book','job','skill','death')}|effects(p,now)|dict(wardrobe=wardrobe(p),casting=bool(p.get('casting')),shielded=p.get('shield',0)>now and p.get('absorb',0)>0 or p.get('guard',0)>now,emote=p.get('emote','') if now-p.get('emoted',0)<2 else '',pickupFace=p.get('pickupFace',0),reachItem=p.get('reachItem',False),aim=p.get('aim',0),reach=p.get('reach',1),swing=now-p['atk']<.24,flash=now-p['hit']<.2)
 
-def play(t,d,look,design=None):
+# Geometry is static. Reuse the admission map during a burst of logins.
+_walk_grid=None
+def walk_grid():
+    global _walk_grid
+    if _walk_grid is None:
+        _walk_grid=[[[x,y] for x in range(46 if z==32 else 28) for y in range(18) if clear(z,x,y)] for z in range(len(roads))]
+    return _walk_grid
+
+last_tick=0
+def play(t,d,look,design=None,nearby=False):
+    global last_tick
     now=time.monotonic()
-    tick(now)
+    if not nearby or now-last_tick>=.035:
+        tick(now,{q['z'] for q in users.values()} if nearby else None)
+        last_tick=now
     notice=''
     if d.get('a')=='join' and t not in users:
         join(t,look,design)
@@ -1552,10 +1567,12 @@ def play(t,d,look,design=None):
         p=users[t]
         notice=notice or p.pop('receipt','')
         data=dict(deal=trade_view(t,now),me={k:v for k,v in p.items() if k!='vault' or near_npc(p,0)}|stats(p)|dict(checks=[requirements(p,i) for i in range(20,27)] if p['job'] else [],points=p['training']//balance['xpPerPoint'],need=need[min(99,p['lv'])],school=[skill_data(p['job'],i)|dict(check= requirements(p,i)) for i in [0,1,2,3,4]+([10] if p['job']==4 else [])] if p['job'] else []),terrain=[sorted(pond),sorted(stream),props] if d.get('a')=='join' else None,party=[party_view(q,now) for q in members(p)],players=[view(q,now) for q in users.values() if q['z']==p['z']],count=len(users),chat=chat,now=now,npcs=npcs,grove=grove if not d.get("a") or d.get("a")=="join" else None,
-                  mobs=[dict(m,ward=guarded(m),windup=m['z']==32 and m.get('state')=='공격' and not m.get('shot') and 0<m['next']-now<.19 and m.get('role') in ('보초','약탈꾼','칼잡이','호위칼잡이'),flash=now-m['hit']<.23) for m in mobs if p['z']==m['z'] and m['hp']],drops=[e for e in drops if e['z']==p['z'] and e['owner']==p['id']],notice=notice)
+                  mobs=[dict(m,ward=guarded(m),windup=m['z']==32 and m.get('state')=='공격' and not m.get('shot') and 0<m['next']-now<.19 and m.get('role') in ('보초','약탈꾼','칼잡이','호위칼잡이'),flash=now-m['hit']<.23) if not nearby or abs(m['x']-p['x'])<=16 and abs(m['y']-p['y'])<=14 or m.get('role')=='두령'
+                        else {k:m[k] for k in ('id','x','y','k','hp','z','lv','maxhp')}|dict(far=True)
+                        for m in mobs if p['z']==m['z'] and m['hp']],drops=[e for e in drops if e['z']==p['z'] and e['owner']==p['id']],notice=notice)
         if d.get('a')=='join':
             data['city']=dict(forge=upgrade_rules,workshop=workshop,gear=catalog,parts=parts,grades=grades,curriculum=[[scroll(j,i) for i in range(20,27)] for j in range(1,5)],roads=roads,names=districts,residents=residents,minimum=minimum,
-                sites=sites,walk=[[[x,y] for x in range(46 if z==32 else 28) for y in range(18) if clear(z,x,y)] for z in range(len(roads))])
+                sites=sites,walk=walk_grid())
     else:data=dict(notice=notice or '다시 입장해 주세요')
     return data
 

@@ -363,21 +363,25 @@ function update(data){
  else if(s.notice)add(s.notice,'#7b2010')
 }
 let disconnected=false
+let lastSync=-Infinity
 async function poll(){
  if(titleOpen||busy||loggingOut)return
+ const live=!solo&&sharedLink.enabled&&sharedLink.available()
+ if(!solo&&me&&!queue.length&&performance.now()-lastSync<(live?94:sharedLink.enabled?500:0))return
+ lastSync=performance.now()
  busy=true
  const d=queue.shift()||{a:me?'sync':'join'}
  try{
- let res=solo?null:await fetch('play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d),signal:AbortSignal.timeout(3500)})
+ let res=solo||live?null:await fetch('play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d),signal:AbortSignal.timeout(3500)})
  if(res&&!res.ok)throw Error('world unavailable')
- let data=solo?await solo.play(d):await res.json()
+ let data=solo?await solo.play(d):live?await sharedLink.request(d):await res.json()
  if(loggingOut)return
  if(data.authRequired||data.needsLook){location.reload();return}
  if(!data.me){queue=[{a:'join'}];held=''}
  else update(data)
  if(disconnected)add('다시 연결되었습니다.')
  disconnected=false
- }catch(error){console.error(error);if(!disconnected)add('서버에 연결할 수 없습니다. 재시도 중…');disconnected=true;held=''}
+ }catch(error){if(live)queue=[];console.error(error);if(!disconnected)add('서버에 연결할 수 없습니다. 재시도 중…');disconnected=true;held=''}
  finally{busy=false;if(queue.length)queueMicrotask(poll)}
 }
 document.fonts.load('12px neo').then(()=>{

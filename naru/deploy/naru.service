@@ -9,6 +9,7 @@ StateDirectoryMode=0700
 WorkingDirectory=/opt/naru
 Environment=YEOUL_DB=/var/lib/naru/world.sqlite
 Environment=NARU_PROXY=1
+Environment=NARU_STREAM=1
 ExecStart=/usr/bin/python3 -B server.py
 UMask=0077
 NoNewPrivileges=yes

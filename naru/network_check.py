@@ -18,6 +18,18 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
    finally:trace_event('replied')
  srv=server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
  threading.Thread(target=srv.serve_forever,daemon=True).start()
+ use_stream=os.getenv('CHECK_STREAM')=='1'
+ if use_stream:
+  import stream,asyncio
+  ready=threading.Event()
+  async def serve():
+   global port
+   async with stream.listener(server,0,'http://127.0.0.1:%d'%srv.server_port) as listener:
+    port=listener.sockets[0].getsockname()[1]
+    ready.set()
+    await asyncio.Future()
+  threading.Thread(target=lambda:asyncio.run(serve()),daemon=True).start()
+  assert ready.wait(5)
  b=w.chromium.launch(channel='chrome',args=['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
  errors=[]
  import secrets
@@ -47,11 +59,16 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
    raise
  def client(name):
   p=b.new_page()
+  if use_stream:
+   source=Path('public/stream.js').read_text().replace("document.body.dataset.stream==='1'","true").replace('const ws=socket=new WebSocket(url)',f"url.port={port};const ws=window.testSocket=socket=new WebSocket(url)")
+   p.route('**/stream.js*',lambda r:r.fulfill(content_type='application/javascript',body=source))
+   p.on('request',lambda req:errors.append('unexpected HTTP fallback') if req.url.endswith('/play') else None)
   p.on('response',lambda r:errors.append(r.status) if r.status>=400 else None)
   p.on('pageerror',lambda e:errors.append(str(e)))
   p.set_default_timeout(9000)
   p.goto('http://127.0.0.1:%d/'%srv.server_port)
   login(p,name,True)
+  if use_stream:assert p.evaluate('testSocket.readyState===1')
   return p
  p,q=client('naru'),client('maru')
  def key(page,*keys):
@@ -225,4 +242,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
   print('revival first rendered snapshot age in seconds, player HP, party HP, ghost, local/remote HP',row)
  print('PASS two clients agree on healing, ice, damage, shield credit, death and revival')
  assert not errors,errors
+ if use_stream:
+  p.evaluate('window.firstSocket=testSocket;testSocket.close()')
+  p.wait_for_function('testSocket!==firstSocket&&testSocket.readyState===1&&s.delta&&me.hp===37')
+  assert all(error=='unexpected HTTP fallback' for error in errors),errors
+  print('PASS automatic resync after broken socket')
  b.close();srv.shutdown();server.db.close()
