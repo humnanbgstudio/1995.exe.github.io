@@ -65,9 +65,9 @@ for j in range(1,5):
         r=w.scroll(j,i)
         out=command('skill',i)
         assert out==r['name']+'!',(j,i,out)
-        assert p['mp']==30-r['mp']
+        assert p['mp']==30-r['mp']+(4 if j==4 and i==23 else 0)
         assert w.view(p,now)['artFx'][0]==i
-        if r['formula'].startswith('공격력'):assert m['hp']<900
+        if r['formula'].startswith(('공격력','마법 공격력')):assert m['hp']<900
         if j==1 and i==24:assert m['taunt']==p['id']
         if j==2 and i==21:assert p['x']==7
         if j==3 and i==24:assert m['ice']>now
@@ -90,3 +90,42 @@ m.update(hp=1,k=5)
 w.strike(q,m,2,now)
 assert p['earned']==0
 print('PASS idle member excluded')
+
+# A v6 save scales exactly once. Legacy and new bindings may coexist.
+for j,(hp,mp) in enumerate([(300,70),(220,100),(150,280),(190,240)],1):
+    p.update(version=6,job=j,lv=30,hp=102,mp=15,death=None,arts=[0,20],bar=[0,20]+[None]*8)
+    w.save('one',p)
+    for _ in range(2):
+        restore()
+        assert w.limits(p)==(hp,mp)
+        assert (p['hp'],p['mp'])==((102*hp+102)//205,mp//2)
+        assert p['arts']==[0,20] and p['bar'][:2]==[0,20]
+        w.save('one',p)
+print('PASS four v6 saves and repeated reloads')
+
+w.join('three',0)
+other=w.users['three']
+now=time.monotonic()
+w.mobs.clear()
+for u in (p,q,other):
+    u.update(leader=p['id'],z=1,x=5,y=7,job=4,lv=30,hp=190,mp=240,death=None,
+             safe=0,poison=0,shield=0,cool={},arts=[24,10],skill=0,last=now)
+q['x']=6
+w.damage('two',q,999,now)
+assert command('skill',24)=='소생술!'
+assert '집중' in command('skill',24) and p['mp']==231
+for i in [10,24]:
+    assert '이미' in w.act('three',dict(a='skill',i=i),now) and other['mp']==240
+assert '혼령' in w.act('two',dict(a='hit'),now)
+w.damage('two',q,100,now)
+assert q['hp']==0
+command('travel',0)
+assert not p.get('casting') and p['z']==0
+assert w.act('three',dict(a='skill',i=24),now)=='소생술!'
+del w.users['two']
+w.join('two',0)
+w.tick(now+.1)
+assert not other.get('casting')
+w.tick(now+3.2)
+assert w.users['two']['death'] and not w.users['two']['hp']
+print('PASS duplicate revival, legacy overlap, dead target, travel and reconnect mid-cast')

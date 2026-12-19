@@ -109,7 +109,7 @@ function stats(){
  }
  guide(p)
  txt(489,397,p.name+'　 '+p.lv+'성',P)
- ;[['체력',p.hp,55+p.lv*5,'#c6381a'],['마력',p.mp,30,'#355fac'],[p.lv>=99?'수련':'경험',p.lv>=99?p.points:p.xp,p.need||400,'#419561']].forEach(([t,n,max,col],i)=>{
+ ;[['체력',p.hp,p.maxHP,'#c6381a'],['마력',p.mp,p.maxMP,'#355fac'],[p.lv>=99?'수련':'경험',p.lv>=99?p.points:p.xp,p.need||400,'#419561']].forEach(([t,n,max,col],i)=>{
  let y=402+i*16
  bevel(488,y,136,14,D,'#281311','#9d7041')
  box(490,y+2,Math.min(132,Math.floor(n/max*132)),9,col);box(490,y+3,Math.min(132,Math.floor(n/max*132)),2,'#fff3aa55')
@@ -153,7 +153,7 @@ function paint(ms){
  wood(55,y,330,h);panel(60,y+5,320,h-10)
  txt(220,y+25,title,B,16,true);if(itemArt.has(title))icon(title,107,y+20)
  lines.forEach((t,i)=>txt(74,y+46+i*18,t,t.startsWith("부족")?"#912018":B,t.length>24?10:12))
- opts.forEach(([t],i)=>{let v=y+53+lines.length*18+i*23;bevel(76,v-13,284,20,'#764528','#ecc483',B);txt(85,v+1,((i+1)%10)+'. '+t,P);button(76,v-13,284,20,()=>choose(i))})
+ opts.forEach(([t],i)=>{let v=y+53+lines.length*18+i*23;bevel(76,v-13,284,20,'#764528','#ecc483',B);const id=dialog.icons?.[i];if(id!=null)ability(id,88,v-4);txt(id==null?85:102,v+1,((i+1)%10)+'. '+t,P,id==null?12:11);button(76,v-13,284,20,()=>choose(i))})
  txt(358,y+24,'×',B,16);button(347,y+6,28,24,()=>dialog=null)
  }
  }else txt(220,180,logs.at(-1)?.[0]||'저문나루에 들어가는 중…',P,12,true)
@@ -199,6 +199,9 @@ function write(type){
 }
 function key(k,shift=false){
  if(!me||!input.hidden)return
+ if(dialog?.skillId!=null&&shift&&/^Digit/.test(k)){
+  send('bind',{i:(Number(k[5])+6)%10,value:dialog.skillId});dialog=null;buttons=[];return
+ }
  if(dialog){if(k==='Escape'||(k==='KeyM'&&dialog.chart)){dialog=null;buttons=[]}else if(k==='Enter'||k.startsWith('Digit'))choose(k==='Enter'?0:(Number(k.slice(5))||10)-1);return}
  if(me.death&&['KeyT','KeyU'].includes(k))return send(k==='KeyT'?'return':'charm')
  if(me.death&&![...dirs,'Enter','Quote'].includes(k))return
@@ -329,7 +332,7 @@ function update(data){
   if(q.id===me.id)continue
   const prev=s.party.find(a=>a.id===q.id)
   if(!q.hp&&prev?.hp!==0)add(q.name+' 혼령 · '+zones[q.z]+' · T로 귀환 가능','#9d2219')
-  else if(q.hp&&q.hp*4<=55+5*q.lv&&(!prev||prev.hp*4>55+5*q.lv))add(q.name+' 위기 · G로 약초 전달','#a0291a')
+  else if(q.hp&&q.hp*4<=q.maxHP&&(!prev||prev.hp*4>q.maxHP))add(q.name+' 위기 · G로 약초 전달','#a0291a')
  }
  if(me.earned>old.earned){
   const share=me.share

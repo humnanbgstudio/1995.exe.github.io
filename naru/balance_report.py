@@ -64,3 +64,21 @@ if __name__=='__main__':
             writer=csv.writer(out)
             writer.writerow(header)
             writer.writerows(data)
+    for name,header in [
+        ('능력치',['사문','성','체력','마력','물리','방어','마법','회복 가산','회피율(%)','마력/2초','멧돼지 일반타 피해']),
+        ('기술',['직업','기술 ID','이름','성','마력','대기초','거리','범위','지속초','효과','기준','재료','개수','비용','수련','사부'])]:
+        with (folder/(name+'.csv')).open('w',encoding='utf-8-sig',newline='') as out:
+            writer=csv.writer(out)
+            writer.writerow(header)
+            for job in range(1,5):
+                if name=='기술':
+                    for i in range(20,27):
+                        r=w.scroll(job,i)
+                        writer.writerow([r[k] for k in 'job id name lv mp cooldownSec reach area duration effect formula item count fee trial teacher'.split()])
+                    continue
+                for lv in range(1,31):
+                    p=dict(lv=lv,job=job,slots=[0,0,0],gear=0,blade=0,armed=True,bosses=[],death=None)
+                    s=w.stats(p)
+                    p['hp']=s['maxHP']
+                    w.damage('',p,13,1)
+                    writer.writerow([w.jobs[job],lv]+[s[k] for k in 'maxHP maxMP power armor magic healing dodge regen'.split()]+[s['maxHP']-p['hp']])

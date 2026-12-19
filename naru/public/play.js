@@ -175,8 +175,8 @@ const play=(()=>{
   const take=pose==='take'?Math.max(0,Math.min(1,age/.13,(.42-age)/.16)):pose==='bow'?.75:em==='8'?1:0
   traveler.draw(x,y,f,{
    ...traveler.walk(odd,t,elapsed),weapon:p.armed?(p.slots[0]===2?2:1):0,
-   rank:p.blade,slot:p.slots[0],
-   casting:pose==='cast'?[p.artFx[0]-20,age]:null,
+   guard:p.shielded,rank:p.blade,slot:p.slots[0],
+   casting:pose==='cast'?[(p.artFx?.[0]??24)-20,age]:null,
    attack:active?dt:Infinity,take,wave:a===18?1:a===19?-1:0,
    hurt:Math.max(0,1-Math.abs(hurt-45)/80)*3
   },parts);c.restore()

@@ -12,17 +12,6 @@ function bags(sale=false,page=0){
  })
  menu(sale?'약장수 · 매입':'재료와 전리품',['엽전 '+me.coin+'냥　·　'+(page+1)+' / 3'],[...opts,['다른 쪽 보기',()=>bags(sale,(page+1)%3)]])
 }
-function oldSchool(learn=false){
- if(!me.job)return add('5성부터 J로 전직하세요.')
- const teacher=s.npcs[masters[me.job]]
- const opts=me.school.map((r,n)=>{
-  const i=n===5?10:n,has=me.arts.includes(i),missing=r.check.find(([v,ok])=>!ok)
-  const state=has?'배움':!r.active?'계보':!missing?'지금 가능':me.lv<r.lv?r.lv+'성 필요':r.item&&missing[0].includes(canon(r.item))?'재료 부족':'조건 부족'
-  return [r.lv+'성  '+r.name+' · '+state,()=>has&&!learn?send('skill',{i}):detailSkill(i,learn)]
- })
- if(me.lv>=12&&me.bosses.includes(12))opts.push(['징 울리기 · 중단',()=>send('skill',{i:16})])
- menu(jobs[me.job]+' · '+(learn?'사사':'기술'),[teacher[2]+' · '+zones[teacherHome[masters[me.job]]]+'  ·  F 사사　K 사용','◆ 배운 기술　◇ 미습득　3 기존 비기'],opts)
-}
 function marsh(kiln,grove){
  return layer(W,H,()=>{
   if(kiln){

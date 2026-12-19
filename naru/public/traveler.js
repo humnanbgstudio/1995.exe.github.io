@@ -200,8 +200,21 @@ function draw(x,y,f,m={},parts=[]){
 
  c.save();c.translate(x,y)
  const a=villagePose(id,f,m),dx=delta[f][0],rear=f===3,q=dx&&id===2,near=f===1?1:0
- const [u,v]=a.hip,[n,b]=a.neck,belt=v-5
  const [dress=0,,hair=0,d={},hat=0,job=0]=parts
+ const swing=m.attack<440?Math.sin(m.attack*Math.PI/440):0
+ if(job===2){
+  for(const pt of [a.hip,a.neck,...a.shoulders,a.left,a.right]){
+   pt[1]+=3;pt[0]+=dx*(pt===a.hip?1:3)
+  }
+  a.left[0]+=round((dx||1)*6*swing);a.left[1]-=round(8*swing)
+ }
+ if(job===1){
+  a.left[0]+=dx*3;a.left[1]-=m.guard?10:4
+  a.rotation+=round((dx||1)*(swing*32-10))
+ }
+ if(job>=3&&!m.casting){a.right[1]-=round(8*swing);a.left[1]-=round(9*swing)}
+ const [u,v]=a.hip,[n,b]=a.neck,belt=v-5
+ if(dx&&job>=3)a.right[0]=dx*10
  if(m.casting){
   const [skill,time]=m.casting
   const lift=Math.sin(time*Math.PI/.48)
@@ -227,8 +240,8 @@ function draw(x,y,f,m={},parts=[]){
  const dye=hairPalettes[d.ink],skin=skinPalettes[d.skin]
  if(dye)[heads.h,heads.j,heads.k]=dye
  if(skin)[heads.a,heads.s,heads.f,heads.l]=skin
- const uniform=[null,armors[3],['#251c2d','#453049','#774956','#b87054'],['#30203d','#493a69','#725794','#b89dc4'],['#1d3634','#38685d','#79a584','#d0d4ac']][job]
- const cloth=armors[dress]||uniform||dyes[d.cloth]||['#513b30','#a57d53','#d5b683','#f1d69e'],dark=['#34292b','#69503b','#957451','#bd9b68']
+ const uniform=[null,armors[3],['#141522','#252639','#374772','#567299'],['#241d36','#453265','#77538d','#bc89ba'],['#25443f','#619485','#c9dbbd','#fff3d2']][job]
+ const cloth=uniform||armors[dress]||dyes[d.cloth]||['#513b30','#a57d53','#d5b683','#f1d69e'],dark=['#34292b','#69503b','#957451','#bd9b68']
  const trim=edging[d.body]||['#213233','#36514d','#54756c','#96a687']
  const shoe=[ink,'#72412c','#bf8648','#edbd71']
  function leg(i){
@@ -245,14 +258,35 @@ function draw(x,y,f,m={},parts=[]){
  }
  function palm(i){
   const [X,Y]=i?a.left:a.right
-  if(!i&&m.weapon){
-   if(job===3){box(X-1,Y-19,3,31,D);box(X,Y-18,1,30,'#b3744d');disk(X,Y-19,3,4,D);disk(X,Y-19,2,3,'#94b3bd')}
-   else if(job===4){for(let j=-7;j<=7;j++)line(X,Y,X+j,Y-10+Math.floor(j*j/13),j%3?'#e6d8ab':'#936443')}
-   else if(m.slot===8){band(X,Y-2,4,[ink,'#562e20','#945633','#de9a5a'])}
-   else sword(a,f,m.weapon===2,m.rank,m.slot)
+  const sign=dx||((i?1:-1)*(rear?-1:1))
+  if(m.weapon&&job===2){
+   const age=m.attack??Infinity
+   const angle=(age<440?Math.min(1,Math.max(0,(age-(i?130:0))/205))*2.1-1.3:i?.7:-.6)
+   const xx=X+round(sign*12*Math.cos(angle)),yy=Y+round(12*Math.sin(angle))
+   line(X,Y,xx,yy,ink);line(X,Y-1,xx,yy-1,'#bdcfdf');line(X,Y-2,xx-sign,yy-2,'#718496')
+   box(X+sign*3-1,Y-3,2,6,'#af7041')
+  }else if(!i&&m.weapon){
+   if(job>=3){
+    const top=Y-(job===3?28:21)
+    box(X-1,top,3,-top,ink);box(X,top,1,-top-1,'#ba8250')
+    if(job===3){
+     for(let j=-4;j<=4;j++)box(X+j,top-6+Math.abs(j),1,13-2*Math.abs(j),Math.abs(j)===4?ink:j<0?'#639ad8':'#374483')
+     line(X-1,top-4,X-2,top,P);box(X-2,top+6,5,2,G)
+    }else{
+     line(X,top,X+4,top-3,'#9e6734');box(X+3,top-3,2,6,'#c19453')
+     box(X+2,top+2,4,8,P);box(X+3,top+3,1,5,'#9e3830')
+    }
+   }else if(!job&&m.slot===8)band(X,Y-2,4,[ink,'#562e20','#945633','#de9a5a'])
+   else sword(a,f,job===1||m.weapon===2,m.rank,job===1?2:m.slot)
   }
-  if(i&&m.weapon&&job===1){disk(X,Y,6,8,D);disk(X,Y,5,7,'#875534');box(X-4,Y-1,9,2,G);box(X-1,Y-3,3,6,G)}
-  if(i&&m.weapon&&job===2)sword({...a,grip:a.left,rotation:dx?a.rotation+26:46},dx?f:f===0?2:1,true)
+  if(i&&m.weapon&&job===1){
+   for(let j=-8;j<=10;j++){
+    const r=7-Math.max(0,j-4)
+    band(X,Y+j,r,j%5===0?armors[3]:dyes[3])
+   }
+   box(X-1,Y-7,3,15,'#bac3c3');box(X-6,Y-2,13,3,'#859397');disk(X,Y-1,3,3,ink);disk(X,Y-1,2,2,G)
+  }
+  if(i&&job===4&&m.casting){box(X-2,Y-11,5,10,P);line(X,Y-10,X,Y-4,'#a03732');box(X-1,Y-8,3,1,B)}
   band(X,Y,2,[ink,heads.a,heads.f,heads.l]);band(X,Y+1,2,[ink,heads.a,heads.s,heads.f])
   box(X-1,Y+2,3,1,ink)
  }
@@ -262,13 +296,17 @@ function draw(x,y,f,m={},parts=[]){
   limb(start,elbow,3,4,far?dark:cloth)
   limb(elbow,h,4,2,far?dark:cloth)
   band(h[0],h[1]-2,3,trim);band(h[0],h[1]-1,2,trim)
+  if(job===1){
+   for(let j=-3;j<=2;j++)band(start[0],start[1]+j,j<0?5+j:5,j===1?dyes[3]:armors[3])
+  }
+  if(job===3)for(let j=0;j<10;j++)band(h[0],h[1]+j,5-Math.floor(j/4),j>=8?dyes[1]:cloth)
   if(!far||i)palm(i)
  }
  leg(1-near);leg(near)
  if(dx)arm(1-near,true)
  else if(rear){arm(1,false);arm(0,false)}
  const woman=d.gender===1
- const w=(dx?(q?6:5):7)-(woman?1:0)
+ const w=(dx?(q?6:5):7)-(woman?1:0)+(job===1?1:job===2?-1:0)
  for(let j=b+1;j<=(woman?belt:v+5);j++){
   const k=j-v,t=Math.max(0,-k/(v-b))
   const X=round(u+(n-u)*t+Math.max(k,0)*(m.lag||0)/5)
@@ -286,9 +324,9 @@ function draw(x,y,f,m={},parts=[]){
    line(n+5-i,b+1,u+(dx?dx*2:-4)-i,belt,trim[i+1])
   }
  }else line(n,b+2,u,belt,cloth[1])
- if(woman){
+ if(job>=3||woman){
   // Pleats follow the hips. The hem clears both the feet and the floor when crouching.
-  const bottom=Math.min(-4,v+9-round((m.take||0)*3))
+  const bottom=job>=3?-4:Math.min(-4,v+9-round((m.take||0)*3))
   const skirt=dress||job?cloth:d.body?dyes[3]:dyes[1]
   for(let y=belt;y<=bottom;y++){
    const f=(y-belt)/Math.max(1,bottom-belt)
@@ -298,10 +336,13 @@ function draw(x,y,f,m={},parts=[]){
     const fold=x+round((k-.22)*r*.57)
     dot(fold,y,skirt[1]);dot(fold+1,y,skirt[k===1?2:3])
    }
-   if(y===bottom-1)box(x-r+1,y,r*2-1,1,trim[2])
+   if(y===bottom-1)box(x-r+1,y,r*2-1,1,job===3?dyes[1][3]:trim[2])
    if(y===bottom)box(x-r,y,r*2+1,1,ink)
   }
  }
+ if(job===1)for(let j=0;j<3;j++)for(let i=-2;i<=2;i++)bevel(u+i*3-1,belt+2+j*3,4,4,'#485362','#aeb9bf',ink)
+ if(job===2)for(let i=0;i<3;i++)line(n,b+3+i,n-(dx||1)*14,b+7+i+round(m.stride||0),dyes[1][i+1])
+ if(job===4)line(n,b+1,u-4,belt,'#378565')
  bevel(u-w,belt-1,w*2+1,4,'#763e28','#ae6c40',ink)
  if(!rear){
   const X=u+(dx?dx*3:2)
@@ -310,6 +351,7 @@ function draw(x,y,f,m={},parts=[]){
  if(dx)arm(near,false)
  else if(!rear){arm(1,false);arm(0,false)}
  if(f===1)palm(0)
+ if(dx&&job===2)palm(1)
  box(n-2,b-1,5,3,heads.a);box(n-1,b,3,2,heads.s)
  if(m.wave){
   const X=a.shoulders[1][0],Y=b+2

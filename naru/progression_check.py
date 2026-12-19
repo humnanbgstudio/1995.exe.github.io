@@ -32,7 +32,8 @@ server.store_hero(t,json.dumps(old))
 for _ in range(2):
     p=reload()
     assert p['xp']==w.need[7]//2 and p['bag'][:5]==old['bag']
-    assert all(p[k]==v for k,v in old.items() if k not in ('xp','bag'))
+    assert all(p[k]==v for k,v in old.items() if k not in ('xp','bag','hp','mp'))
+    assert (p['hp'],p['mp'])==(77,15)
 assert json.loads(server.db.execute('SELECT data FROM hero_v04 WHERE token=?',(t,)).fetchone()[0])==old
 assert '선택' in act('job',i=3)
 assert '확정' in act('job',i=2)
@@ -94,17 +95,17 @@ assert w.chat[-1][2]=='기다려'
 for m in w.mobs:m.update(next=now+120)
 p['last']=now+61
 w.tick(now+61)
-assert p['z']==0 and p['xp']==4959 and p['hp']==77 and p['grave'][3]==20
+assert p['z']==0 and p['xp']==4959 and p['hp']==w.limits(p)[0]//2 and p['grave'][3]==20
 p.update(z=1,x=4,y=7)
 w.mobs[0].update(hp=0)
 w.act(t,dict(a='step',dir=2),now+62)
 assert p['xp']==4979 and not p['grave']
 w.damage(t,p,999,now+62)
-assert p['hp']==77
+assert p['hp']==w.limits(p)[0]//2
 w.damage(t,p,999,now+66)
 p['bag'][13]=1
 w.act(t,dict(a='charm'),now+67)
-assert p['hp']==77 and p['xp']==4979 and not p['bag'][13]
+assert p['hp']==w.limits(p)[0]//2 and p['xp']==4979 and not p['bag'][13]
 print('PASS ghost reconnect, chat, timeout, XP cap, tomb, immunity and charm')
 assert not any(name=='철갑옷' for row in w.loot for name,_ in row)
 p.update(z=5,x=24,y=7,job=1,quest=True)

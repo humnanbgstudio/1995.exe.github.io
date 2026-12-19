@@ -93,20 +93,7 @@ function ability(v,x,y){
  if(v<0)return icon(medicine[-1-v],x,y)
  const color=['#e5c37c','#e4a45f','#6addbf','#ff8036','#aae67f'][me.job]
  c.save();c.translate(x,y)
- if(v>=20){
-  const n=v-20,hue=me.job===3?['#fd793e','#88e1ee','#c2bdff'][n%3]:color
-  if(me.job===4){
-   if(n===2||n===6){for(let i=-7;i<=7;i++)box(i,-6,1,14-Math.floor(Math.abs(i)*.8),'#28695b')}
-   box(-2,-6,4,13,hue);box(-6,-2,13,4,hue)
-  }else if(me.job===3){
-   for(let i=-6;i<=6;i++)box(i,Math.abs(i)-7,1,15-2*Math.abs(i),hue)
-   stick(-3,3,2,-4,P)
-  }else{
-   for(let i=0;i<me.job;i++){stick(-7+i*5,6,3+i*5,-7,hue);stick(-7+i*5,1,-2+i*5,5,P)}
-  }
-  txt(6,4,lesson(v).name[0],P,9,true,true)
-  c.restore();return
- }
+ if(v>=20){schoolIcon(me.job,v-20,0,0);c.restore();return}
  for(let i=0;i<=v%3;i++)stick(-7+i*4,6,2+i*4,-6,color)
  if(v>=2)stick(-7,-3,5,5,P)
  if(v===1||v===4)oval(1,0,5,5,'#267478',P)
@@ -155,7 +142,8 @@ function detailSkill(i,learn=false){
  const r=lesson(i),has=me.arts.includes(i),dest=teacherHome[masters[me.job]]
  const lines=i>=20?[r.effect+' · '+r.formula,'마력 '+r.mp+' · 대기 '+r.cooldownSec+'초 · 지속 '+r.duration+'초',
   '거리 '+r.reach+'칸 · 범위 '+r.area+'칸 · '+(me.job===4?'자동 지원':'정면 우선'),
-  ...r.check.map(([v,ok])=>(ok?'완료  ':'부족  ')+v)]:[r.effect,'마력 '+r.mpPct+'% · 대기 '+r.cooldownSec+'초',...r.check.map(([v,ok])=>(ok?'완료  ':'부족  ')+v)]
+  ...r.check.map(([v,ok])=>(ok?'완료  ':'부족  ')+v)]:[r.effect,'거리 '+[[1,0,3,3,1],[1,3,0,1,1],[4,4,4,4,4],[4,4,4,4,4]][me.job-1][i===10?4:i]+'칸 · 구전 기술','마력 '+manaCost(r)+' · 대기 '+r.cooldownSec+'초',...r.check.map(([v,ok])=>(ok?'완료  ':'부족  ')+v)]
+ if(has)lines.push('등록 키 '+hotkeys(i)+'  /  Shift + 숫자 변경')
  const opts=has?[['사용',()=>send('skill',{i})],['단축바 등록',()=>assign(i)]]:[]
  if(!has){
   if(i===21)opts.push(['수련 장소 안내',()=>guideToZone([0,1,2,2,1][me.job])])
@@ -164,7 +152,8 @@ function detailSkill(i,learn=false){
   if(r.item&&canon(r.item)==='먹빛숯')opts.push(['먹빛 숯 찾기 · 남문',()=>guideToZone(18)])
   opts.push(['사부에게 돌아가기',()=>guideToZone(dest)])
  }
- menu(r.name,lines,[...opts,['목록',()=>school(learn)]])
+ menu(r.name+(has?' · 배움':' · 잠금'),lines,[...opts,['목록',()=>school(learn,Math.floor(skillIds().indexOf(i)/7))]])
+ if(has)dialog.skillId=i
 }
 function locals(){return city.residents[me.z]||[]}
 function atlas(page=-1){
@@ -176,7 +165,7 @@ function atlas(page=-1){
  ['다음 지역',()=>atlas((page+1)%Math.ceil(order.length/8))]])
 }
 function weaponTitle(p){
- return !p.armed?'맨손':(['','검·방패','쌍검','법장','부채'][p.job]||(p.slots[0]?itemNames[p.slots[0]]:'목검'))+(p.blade?' +'+p.blade:'')
+ return !p.armed?'맨손':(['','검·방패','쌍검','법장','지팡이'][p.job]||(p.slots[0]?itemNames[p.slots[0]]:'목검'))+(p.blade?' +'+p.blade:'')
 }
 function objective(){
  if(me.death)return ['혼령 · 일행을 기다리세요','T 귀환  U 부적',0]
@@ -219,7 +208,7 @@ function hud(){
  box(436,0,204,480,'#422218')
  bevel(441,4,194,59,'#321c22',G,D)
  txt(448,18,me.name+' · '+jobs[me.job]+' '+me.lv+'성',P)
- for(const [i,n,max,col,label] of [[0,me.hp,55+5*me.lv,'#ad3423','체력'],[1,me.mp,30,'#2c5996','마력'],[2,me.lv===99?me.points:me.xp,me.need||400,'#386f46',me.lv===99?'수련':'경험']]){
+ for(const [i,n,max,col,label] of [[0,me.hp,me.maxHP,'#ad3423','체력'],[1,me.mp,me.maxMP,'#2c5996','마력'],[2,me.lv===99?me.points:me.xp,me.need||400,'#386f46',me.lv===99?'수련':'경험']]){
   const y=21+13*i;box(447,y,181,12,'#241416');box(447,y,Math.min(181,Math.floor(n*181/max)),12,col)
   txt(449,y+11,label,P,11);txt(552,y+11,n+' / '+max,P,11,true,true)
  }
@@ -229,7 +218,7 @@ function hud(){
   hotbar()
   return
  }
- button(441,4,194,59,()=>menu('능력치',['공격 '+me.power+' · 방어 '+me.armor,'엽전 '+me.coin+'냥'],[['장비 확인',()=>tab=0]]))
+ button(441,4,194,59,()=>menu('능력치',['공격 '+me.power+' · 방어 '+me.armor,'마법 공격 '+me.magic+' · 회복 가산 '+me.healing,'회피 '+me.dodge+'% · 2초당 마력 +'+me.regen,'5초간 전투와 이동을 쉬면 마력 회복 2배','엽전 '+me.coin+'냥'],[['장비 확인',()=>tab=0]]))
  chip(441,65,128,18,zones[me.z]+' '+me.x+','+me.y,()=>mini=!mini)
  chip(570,65,65,18,'지도 M',()=>atlas(),true)
  if(mini)radar()
@@ -257,8 +246,8 @@ function hud(){
   chip(540,414,88,22,showNames?'이름 끄기':'이름 보기',()=>showNames=!showNames)
  }else if(tab===4){
   if(!me.job)chip(452,259,170,28,'5성 전직 · J',()=>key('KeyJ'))
-  me.manual.forEach((r,i)=>{
-   const id=r.id,has=me.arts.includes(id)
+  skillIds().slice(0,7).forEach((id,i)=>{
+   const r=lesson(id),has=me.arts.includes(id)
    chip(446,243+i*23,184,21,r.name+' · '+(has?'배움':!r.active?'계보':r.check.every(x=>x[1])?'지금 가능':r.lv>me.lv?r.lv+'성 필요':'조건 확인'),()=>detailSkill(id),has)
   })
   if(me.job)chip(446,410,184,25,'사부와 기술 목록',()=>school())

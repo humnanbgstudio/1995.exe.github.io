@@ -164,7 +164,9 @@ def join(t,look,design=None):
     p.setdefault('gear',0)
     if row and not p.get('version') and p['lv']<99:
         p['xp']=p['xp']*need[p['lv']]//(30*p['lv'])
-    p.update(version=6)
+    if p.get('version',0)<7:
+        rescale(p,(55+5*p['lv'],30))
+    p.update(version=7)
     p.setdefault('bar',[None]*7)
     p.setdefault('miss',[0,0]);p.setdefault('cool',{})
     p['bag'] += [0]*(len(materials)-len(p['bag']))
@@ -322,11 +324,24 @@ def seal(p):
     if p['lv']>=10 and 9 in p['bosses']:return 1
     return 0
 
+def limits(p):
+    lv,j=p['lv'],p['job']
+    if not j:return 55+5*lv,30
+    hp,mp=((300,70),(220,100),(150,280),(190,240))[j-1]
+    return 60+(hp-60)*lv//30,30+(mp-30)*lv//30
+
+def rescale(p,old):
+    for key,base,limit in zip(('hp','mp'),old,limits(p)):
+        p[key]=min(limit,max(int(p[key]>0),(p[key]*limit+base//2)//base))
+
 def stats(p):
     w,c,h=p['slots']
     j=p['job']
     rank=p['lv']//5
-    return dict(seal=seal(p),power=[0,1,2,3,1][j]*rank+(5+2*seal(p)+3*p['blade']+{0:0,1:1,2:5,8:3}[w] if p['armed'] else 1)+p['lv']+3*bool(p['gear']&2)+5*bool(p['gear']&4),
+    hp,mp=limits(p)
+    return dict(maxHP=hp,maxMP=mp,magic=5+p['lv']+[0,0,1,5,3][j]*rank,
+                healing=[0,0,0,1,3][j]*rank,dodge=[0,0,8,2,3][j],
+                regen=[2,3,4,7,6][j],seal=seal(p),power=[0,1,2,3,1][j]*rank+(5+2*seal(p)+3*p['blade']+{0:0,1:1,2:5,8:3}[w] if p['armed'] else 1)+p['lv']+3*bool(p['gear']&2)+5*bool(p['gear']&4),
                 armor=[0,2,1,0,1][j]+[0,rank,rank//3,0,rank//2][j]+2*bool(p['gear']&1)+{0:0,3:1,4:3,5:5}[c]+{0:0,6:1,7:2}[h])
 
 def collect(p,item):
@@ -378,7 +393,7 @@ def learn(t,p,i):
 def grow(p,xp):
     p['xp']+=xp
     while p['lv']<99 and p['xp']>=need[p['lv']]:
-        p['xp']-=need[p['lv']];p['lv']+=1;p['hp']=55+5*p['lv']
+        p['xp']-=need[p['lv']];p['lv']+=1;p['hp']=limits(p)[0]
     if p['lv']>=99:p['training']+=p['xp'];p['xp']=0
     if p.get('death'):p['hp']=0
 
@@ -391,14 +406,20 @@ def revive(t,p,now,kind):
     elif kind=='charm':loss=0
     else:loss//=4
     p['xp']-=loss
-    hp=55+5*lv
+    hp,mp=limits(p)
     p.update(hp=max(1,hp//4 if kind=='heal' else hp if kind=='town' and lv<10 else hp//2),
-             mp=30,death=None,revived=now,safe=now+3,poison=0)
+             mp=mp,death=None,revived=now,safe=now+3,poison=0)
     save(t,p)
 def damage(t,p,amount,now):
     if p['death'] or p.get('safe',0)>now:return
+    rate=stats(p)['dodge']
+    if rate and amount<100:p['dodgeMeter']=p.get('dodgeMeter',0)+rate
+    if p.get('dodgeMeter',0)>=100:
+        p['dodgeMeter']-=100
+        p['evaded']=now
+        return
     amount=max(1,amount-stats(p)['armor'])
-    if p.get('guard',0)>now:amount=max(1,amount*2//5)
+    if p.get('guard',0)>now:p['blocked']=now;amount=max(1,amount*2//5)
     if p.get('shield',0)>now and p['absorb']:
         used=min(p['absorb'],amount);amount-=used;p['absorb']-=used
         for q in users.values():
@@ -521,6 +542,9 @@ def tick(now):
             if owner not in owners:del loot_sessions[token]
     for t,p in list(users.items()):
         if p['grave'] and p['grave'][4]<=time.time():p['grave']=None;save(t,p)
+        if p.get('casting') and not any(q['id']==p['casting'][0] and q['death'] and allied(p,q)
+                and q['z']==p['z'] and dist(p,q['x'],q['y'])<=4 for q in users.values()):
+            p.pop('casting')
         if p.get('casting') and now>=p['casting'][1]:
             who,_=p.pop('casting')
             for token,q in users.items():
@@ -533,7 +557,9 @@ def tick(now):
         if p['invite'] and p['invite']['until']<=now:p['invite']=None
         if now-p['last']>12:disconnect(t,p);del users[t]
         elif now-p['regen']>2:
-            p['regen']=now;p['mp']=min(30,p['mp']+2)
+            p['regen']=now
+            rested=now-max(p['hit'],p['atk'],p['skill'],p['move'])>5
+            p['mp']=min(limits(p)[1],p['mp']+stats(p)['regen']*(2 if rested else 1))
     for m in mobs:
         if m['hp'] and m.get('ticks',0) and now>=m['venom']:
             m['ticks']-=1;m['venom']=now+1
@@ -727,7 +753,7 @@ def adventure(t,p,d,now):
         if p['job']:
             if p['lv']>=10 or p['changes']:return '직업이 확정되었습니다.'
             p['changes']+=1
-        p.update(job=i,trialKills=0);save(t,p);return jobs[i]+' 선택! 사부에게 첫 기술을 배우세요.'
+        old=limits(p);p.update(job=i,trialKills=0);rescale(p,old);save(t,p);return jobs[i]+' 선택! 사부에게 첫 기술을 배우세요.'
     if a=='craft':
         if p['z'] not in peace or i not in range(3):return '마을에서 만드세요.'
         name,cost=recipes[i]
@@ -756,12 +782,17 @@ def adventure(t,p,d,now):
     save(t,p);return ['','방패울림!','섬광찌르기!','불꽃나비!','봄비 치유!'][job]
 
 def heal(p,q,amount,now):
-    old=q['hp'];q['hp']=min(55+5*q['lv'],old+amount)
-    if old<q['hp']:p['credit']=now
+    old=q['hp'];q['hp']=min(limits(q)[0],old+amount)
+    if old<q['hp']:p['credit']=now;q.update(healed=now,recovery=q['hp']-old)
 
 def nearby(p,r):
     return sorted((m for m in mobs if m['z']==p['z'] and m['hp'] and dist(p,m['x'],m['y'])<=r),
                   key=lambda m:dist(p,m['x'],m['y']))
+
+def channel(p,q,end):
+    if any(u.get('casting') and u['casting'][0]==q['id'] for u in users.values()):return False
+    p['casting']=[q['id'],end]
+    return True
 
 def cast(t,p,i,now):
     j=p['job']
@@ -774,9 +805,10 @@ def cast(t,p,i,now):
     if j==4 and i in (1,3,4,10):
         allies=[(u,q) for u,q in users.items() if allied(p,q) and q['z']==p['z'] and dist(p,q['x'],q['y'])<=4 and bool(q['death'])==(i==10)]
         if not allies:return '네 칸 안에 대상이 없습니다.'
-        u,q=min(allies,key=lambda pair:pair[1]['hp']/(55+5*pair[1]['lv']))
-        hp=55+5*q['lv']
-        if i==10:p['casting']=[q['id'],now+3]
+        u,q=min(allies,key=lambda pair:pair[1]['hp']/(limits(pair[1])[0]))
+        hp=limits(q)[0]
+        if i==10:
+            if not channel(p,q,now+3):return '이미 소생 중입니다.'
         elif i==4:q.update(shield=now+8,absorb=hp//5,protector=p['id'])
         else:
             if i==3:q['poison']=0
@@ -809,14 +841,14 @@ def cast(t,p,i,now):
             if (gong or (j in (1,2,3) and i==4)) and (m['warn'] or m.get('rush')):
                 m.update(warn=None,rush=None,next=now+1);p['credit']=now
             if gong:continue
-            power=stats(p)['power']
+            power=stats(p)['magic' if j==3 else 'power']
             pct=[[140,0,150,165,120],[80,0,0,70,200],[125,100,135,145,90],[130,0,95,0,0]][j-1][i]
             if j==3:
                 if i in (0,3):m['ember']=now+6
                 if i==1:m['slow']=now+3
                 if i==2 and m.get('ember',0)>now:pct=245;m['ember']=0
             if j==4:
-                if i==0:heal(p,p,(55+5*p['lv'])*3//100,now)
+                if i==0:heal(p,p,(limits(p)[0])*3//100,now)
                 if i==2:m.update(caster=p['id'],ticks=5,venom=now+1,dot=max(1,power*28//100))
             for _ in range({0:2,3:3}.get(i,1) if j==2 else 1):
                 crit=j==2 and random.random()<(.85 if p.get('keen',0)>now else .22)
@@ -828,7 +860,8 @@ def cast(t,p,i,now):
 def act(t,d,now):
     p=users[t];p['last']=now
     a=d.get('a','')
-    if a in ('step','hit','spell','travel','bloom','skill'):p.pop('casting',None)
+    if p.get('casting') and a=='skill':return '소생에 집중하고 있습니다.'
+    if a in ('step','hit','spell','travel','bloom'):p.pop('casting',None)
     if a in ('hit','spell','bloom','skill'):p['hidden']=0
     if p['death']:
         if a=='return':revive(t,p,now,'town');return '저문나루 귀환'
@@ -844,11 +877,11 @@ def act(t,d,now):
             if 3 in p['owned']:return '이미 수련복을 갖고 있습니다.'
             collect(p,3)
         elif i==6:
-            if p['hp']>=55+p['lv']*5:return '이미 건강합니다.'
-            p['hp']=min(55+p['lv']*5,p['hp']+45)
+            if p['hp']>=limits(p)[0]:return '이미 건강합니다.'
+            p['hp']=min(limits(p)[0],p['hp']+45)
         else:
-            if p['mp']>=30:return '마력이 가득합니다.'
-            p['mp']=min(30,p['mp']+10)
+            if p['mp']>=limits(p)[1]:return '마력이 가득합니다.'
+            p['mp']=min(limits(p)[1],p['mp']+10)
         p['coin']-=price;save(t,p)
         return ['구운 조기 · 체력 회복','비단 수련복 · Z로 착용','곶감 · 마력 회복'][i-6]
     if a=='sword':
@@ -869,7 +902,7 @@ def act(t,d,now):
         if p['pot']<1:return '약초가 없습니다.'
         p['pot']-=1
         q['pot']+=1
-        if q['hp']*4<=55+q['lv']*5:p['credit']=now
+        if q['hp']*4<=limits(q)[0]:p['credit']=now
         q['gift']=[now,p['name']]
         save(t,p);save(u,q)
         return q['name']+'에게 약초 한 개 전달'
@@ -991,7 +1024,7 @@ def act(t,d,now):
         if now-p['atk']<.34:return '잠깐! 공격이 끝나면 다시 눌러 주세요.'
         targets=[m for m in mobs if m['z']==p['z'] and m['hp'] and dist(p,m['x'],m['y'])<=3]
         if not targets:return '세 칸 안으로 사냥감을 불러 모아 보세요.'
-        p.update(safe=0,hidden=0,charge=0,bloom=now,hp=min(55+5*p['lv'],p['hp']+12))
+        p.update(safe=0,hidden=0,charge=0,bloom=now,hp=min(limits(p)[0],p['hp']+12))
         for m in targets:strike(p,m,22,now)
         save(t,p)
         return f'꽃바람! 사냥감 {len(targets)}마리 명중 · 체력 회복'
@@ -1016,7 +1049,7 @@ def act(t,d,now):
     if a=='weapon':
         p['armed']=not p['armed'];save(t,p);return '검을 찼습니다.' if p['armed'] else '검을 풀었습니다.'
     if a=='pot':
-        i=int(d.get('i',0));maximum=55+p['lv']*5
+        i=int(d.get('i',0));maximum=limits(p)[0]
         if i not in range(6):return ''
         name,lv,_,heal=potions[i]
         if time.time()<p['potion_at']:return '회복약은 3초마다 쓸 수 있습니다.'
@@ -1033,7 +1066,7 @@ def act(t,d,now):
             if p['quest']:return '이미 받은 보상입니다.'
             if p['shard']<3:return '달조각 세 개를 모아 오세요.'
             p['quest']=True;p['coin']+=30;p['shard']-=3
-        if a=='rest':p.update(hp=55+5*p['lv'],mp=30)
+        if a=='rest':p.update(hp=limits(p)[0],mp=limits(p)[1])
         if a=='blade':
             cost=(60,180,540,0)[min(3,p["blade"])]
             if p['coin']<cost:return '엽전이 부족합니다.'
@@ -1047,8 +1080,15 @@ def act(t,d,now):
         save(t,p);return {'quest':'의뢰 완료! 30냥 · 설정에서 자동 줍기 선택','rest':'체력과 마력을 회복했습니다.','blade':'검을 강화했습니다.','buy':'약초를 구입했습니다.'}[a]
     return ''
 def effects(p,now):
-    return dict(artFx=p.get('artFx'),hidden=p.get('hidden',0)>now,poisoned=p.get('poison',0)>now,
+    return dict(artFx=p.get('artFx') if p.get('artFx') and now-p['artFx'][1]<3.6 else None,
+                blocked=p.get('blocked',0),evaded=p.get('evaded',0),revived=p.get('revived',0),
+                healed=p.get('healed',0),recovery=p.get('recovery',0),hidden=p.get('hidden',0)>now,poisoned=p.get('poison',0)>now,
                 protection=p.get('absorb',0) if p.get('shield',0)>now else 0)
+def party_view(p,now):
+    hp,mp=limits(p)
+    casting=p.get('casting')
+    return {k:p[k] for k in ('id','name','hp','lv','job','z','mp','x','y')} | effects(p,now) | dict(
+        maxHP=hp,maxMP=mp,casting=casting,death=bool(p['death']),guard=p.get('guard',0)>now)
 def view(p,now):
     return {k:p[k] for k in ('x','y','lv','face','look','design','gear','blade','slots','id','name','armed','spell','atk','hit','hp','pose','posed','bloom','book','job','skill','death')}|effects(p,now)|dict(casting=bool(p.get('casting')),shielded=p.get('shield',0)>now and p.get('absorb',0)>0 or p.get('guard',0)>now,emote=p.get('emote','') if now-p.get('emoted',0)<2 else '',pickupFace=p.get('pickupFace',0),reachItem=p.get('reachItem',False),aim=p.get('aim',0),reach=p.get('reach',1),swing=now-p['atk']<.24,flash=now-p['hit']<.2)
 
@@ -1061,7 +1101,7 @@ def play(t,d,look,design=None):
     if t in users:
         notice=act(t,d,now)
         p=users[t]
-        data=dict(me=p|stats(p)|dict(checks=[requirements(p,i) for i in range(20,27)] if p['job'] else [],points=p['training']//balance['xpPerPoint'],need=need[min(99,p['lv'])],school=[skill_data(p['job'],i)|dict(check= requirements(p,i)) for i in [0,1,2,3,4]+([10] if p['job']==4 else [])] if p['job'] else []),terrain=[sorted(pond),sorted(stream),props] if d.get('a')=='join' else None,party=[{k:q[k] for k in ('id','name','hp','lv','job','z','mp','x','y')} for q in members(p)],players=[view(q,now) for q in users.values() if q['z']==p['z']],count=len(users),chat=chat,now=now,npcs=npcs,grove=grove if not d.get("a") or d.get("a")=="join" else None,
+        data=dict(me=p|stats(p)|dict(checks=[requirements(p,i) for i in range(20,27)] if p['job'] else [],points=p['training']//balance['xpPerPoint'],need=need[min(99,p['lv'])],school=[skill_data(p['job'],i)|dict(check= requirements(p,i)) for i in [0,1,2,3,4]+([10] if p['job']==4 else [])] if p['job'] else []),terrain=[sorted(pond),sorted(stream),props] if d.get('a')=='join' else None,party=[party_view(q,now) for q in members(p)],players=[view(q,now) for q in users.values() if q['z']==p['z']],count=len(users),chat=chat,now=now,npcs=npcs,grove=grove if not d.get("a") or d.get("a")=="join" else None,
                   mobs=[dict(m,flash=now-m['hit']<.23) for m in mobs if p['z']==m['z'] and m['hp']],drops=[e for e in drops if e['z']==p['z'] and e['owner']==p['id']],notice=notice)
         if d.get('a')=='join':
             data['city']=dict(curriculum=[[scroll(j,i) for i in range(20,27)] for j in range(1,5)],roads=roads,names=districts,residents=residents,minimum=minimum,
@@ -1094,7 +1134,7 @@ def scroll(j,i):
     lv=(5,8,12,16,20,25,30)[n]
     item=(None,('송곳니','여우실','밤날개','토끼털')[j-1],'갈대심','석탄','먹빛숯','흑요석','은광석')[n]
     trial='달조각 의뢰' if not n else trials[j][1]+' 2마리' if n==1 else ''
-    unit='최대 체력' if j==4 or (j==1 and n==1) else '피해 감소' if j==1 and n==2 else '공격력'
+    unit='최대 체력' if j==4 or (j==1 and n==1) else '피해 감소' if j==1 and n==2 else '마법 공격력' if j==3 else '공격력'
     return dict(id=i,job=jobs[j],name=name,lv=lv,level=lv,active=True,fee=(0,40,100,160,240,360,500)[n],
         item=item,count=(0,1,2,3,2,3,4)[n],trial=trial,mp=mp,hp=0,cooldownSec=cd,reach=radius,
         area=area,duration=duration,pct=pct,formula=f'{unit} {pct}%' if pct else '상태',effect=effect,
@@ -1110,7 +1150,8 @@ def discipline(t,p,i,now):
     end=now+duration
     x,y=p['x'],p['y']
     dx,dy=directions[p['face']]
-    dest=(x,y)
+    origin=dest=(x,y)
+    marks=[]
     if j==4:
         group=[(u,q) for u,q in users.items() if allied(p,q) and q['z']==p['z'] and
                dist(q,x,y)<=(reach or area) and bool(q['death'])==(i==24)]
@@ -1118,19 +1159,22 @@ def discipline(t,p,i,now):
         if not area:
             group=[min(group,key=lambda pair:(
                 i==21 and pair[1].get('poison',0)<=now,i==22 and pair[1] is p,
-                pair[1]['hp']/(55+5*pair[1]['lv'])))]
+                pair[1]['hp']/(limits(pair[1])[0])))]
         for u,q in group:
+            marks.append((q['x'],q['y']))
             dest=q['x'],q['y']
-            amount=(55+5*q['lv'])*pct//100
-            if i==24:p['casting']=[q['id'],end]
+            amount=(limits(q)[0])*pct//100
+            if i==24:
+                if not channel(p,q,end):return '이미 소생 중입니다.'
             elif i in (22,26):q.update(shield=end,absorb=amount,protector=p['id'])
             else:
                 if i==21 and q.get('poison',0)>now:q['poison']=0;p['credit']=now
-                if i==23:q['mp']=min(30,q['mp']+4)
+                if i!=24:amount+=stats(p)['healing']
+                if i==23:q['mp']=min(limits(q)[1],q['mp']+4)
                 heal(p,q,amount,now)
             if q is not p:save(u,q)
         if area:dest=(x,y)
-    elif j==1 and i==21:heal(p,p,(55+5*p['lv'])*pct//100,now)
+    elif j==1 and i==21:heal(p,p,(limits(p)[0])*pct//100,now)
     elif j==1 and i==22:p['guard']=end
     elif j==2 and i==24:p['hidden']=end
     elif j==2 and i==21:
@@ -1154,8 +1198,9 @@ def discipline(t,p,i,now):
                     x,y=spot
                 p.update(x=x,y=y)
         p.update(safe=0,hidden=0)
-        power=stats(p)['power']
+        power=stats(p)['magic' if j==3 else 'power']
         for m in targets:
+            marks.append((m['x'],m['y']))
             if j==1 and i==24:
                 m.update(taunt=p['id'],taunted=end,angry=end,next=min(m['next'],now+.3))
                 continue
@@ -1168,6 +1213,6 @@ def discipline(t,p,i,now):
             for _ in range({(1,25):3,(2,20):2,(2,25):2,(2,26):3}.get((j,i),1)):
                 if strike(p,m,max(1,power*(pct+bonus)//100),now):break
     p['cool'][str(i)]=time.time()+r['cooldownSec']
-    p.update(skill=now,mp=p['mp']-r['mp'],artFx=[i,now,*dest,p['z']])
+    p.update(skill=now,mp=p['mp']-r['mp'],artFx=[i,now,*dest,p['z'],origin,marks])
     save(t,p)
     return r['name']+'!'

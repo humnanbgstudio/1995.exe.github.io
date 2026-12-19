@@ -132,7 +132,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  q.wait_for_function("s.players.some(v=>v.name==='naru'&&v.death&&v.hp===0)")
  key(p,'a',',')
  assert not a['hp'] and a['shard']==1
- key(q,'k','8','6')
+ key(q,'k','6','1')
  p.wait_for_function('!me.death && me.hp===Math.floor((55+me.lv*5)/4) && me.z===1',timeout=6000)
  key(p,'a')
  assert a['safe']==0
@@ -179,7 +179,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
   token,a=next((t,v) for t,v in server.users.items() if v['name']=='naru')
   buddy=next(v for v in server.users.values() if v['name']=='maru')
   for i,u in enumerate([a,buddy]):
-   u.update(leader=a['id'],job=3+i,lv=30,z=1,x=5,y=7+i,face=2,hp=20 if not i else 205,
+   u.update(leader=a['id'],job=3+i,lv=30,z=1,x=5,y=7+i,face=2,hp=20 if not i else 190,
             mp=30,safe=0,bar=[20,22,24,21,None,None,None],arts=list(range(20,27)),skill=0,cool={})
   dog=world.spawn(0)
   dog.update(z=1,x=8,y=7,hp=900,maxhp=900,next=time.monotonic()+30)
@@ -189,23 +189,40 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
    page.wait_for_function("s.players.some(v=>v.name==='naru'&&("+condition+"))")
  both("v.hp===20&&me.z===1&&me.bar[0]===20")
  key(q,'4')
- both('v.hp===73')
+ both('v.hp===77')
  key(p,'7')
  for page in (p,q):page.wait_for_function('s.mobs[0]?.ice>s.now && s.mobs[0].hp<900')
  assert p.evaluate('s.mobs[0].hp')==q.evaluate('s.mobs[0].hp')
  q.wait_for_timeout(650)
  key(q,'5')
- both('v.protection===49')
+ both('v.protection===36')
  with server.lock:
   buddy['credit']=0
   world.damage(token,a,20,time.monotonic())
   assert buddy['credit']>0
- both('v.protection<49&&v.hp===73')
+ both('v.protection===21&&v.hp===77')
  with server.lock:world.damage(token,a,999,time.monotonic())
  both('v.death&&v.hp===0')
  q.wait_for_timeout(700)
+ for page in (p,q):
+  page.evaluate('''()=>{
+   window.observed=[]
+   function sample(){
+    const v=s.players.find(v=>v.name==="naru")
+    const u=s.party.find(v=>v.name==="naru")
+    if(v&&u&&v.revived&&s.now-v.revived<1&&!v.death){
+     observed.push([s.now-v.revived,v.hp,u.hp,u.death,me.name==="naru"?me.hp:v.hp])
+    }else requestAnimationFrame(sample)
+   }
+   sample()
+  }''')
  key(q,'6')
- both('!v.death&&v.hp===51')
+ both('!v.death&&v.hp===37')
+ for page in (p,q):
+  page.wait_for_function('observed.length>0')
+  row=page.evaluate('observed[0]')
+  assert row[1:]==[37,37,False,37],row
+  print('revival first rendered snapshot age in seconds, player HP, party HP, ghost, local/remote HP',row)
  print('PASS two clients agree on healing, ice, damage, shield credit, death and revival')
  assert not errors,errors
  b.close();srv.shutdown();server.db.close()

@@ -62,14 +62,20 @@ function roster(){
   if(foldParty)return
  }
  s.party.forEach((p,i)=>{
- const y=(me.invite?62:27)+i*26
- const danger=p.hp*4<=55+p.lv*5
- box(6,y,178,25,danger?'#801e1bf5':'#241819da')
- box(8,y+16,174,6,'#4c3832')
- box(8,y+16,Math.floor(174*p.hp/(55+p.lv*5)),3,'#76d590')
- box(8,y+20,Math.floor(174*p.mp/30),2,'#6eaafa')
- txt(10,y+12,(i?'·':'★')+p.name,i?P:G)
- txt(98,y+12,p.z!==me.z?zones[p.z]:!p.hp?'혼령':(danger?'위기 ':'체력 ')+p.hp,danger?'#fff19e':'#99efdb')
+ const y=(me.invite?62:27)+i*39
+ const danger=p.hp*4<=p.maxHP,dist=Math.abs(p.x-me.x)+Math.abs(p.y-me.y)
+ const casting=s.party.find(q=>q.casting?.[0]===p.id)
+ const status=[p.death?'혼령':'',p.guard?'방어':'',p.protection?'보호 '+p.protection:'',p.poisoned?'중독':'',s.now-p.healed<1?'회복':''].filter(Boolean)
+ const ch=casting||p.casting&&p
+ if(ch)status.push('소생 '+Math.max(0,ch.casting[1]-s.now).toFixed(1)+'초')
+ box(6,y,193,38,danger?'#701c1bea':'#211921dd')
+ txt(10,y+11,(i?'·':'★')+p.name,i?P:G,11)
+ txt(96,y+11,zones[p.z]+(p.z===me.z?' '+dist+'칸':''),P,10)
+ box(9,y+14,Math.floor(88*p.hp/p.maxHP),11,'#904033')
+ box(102,y+14,Math.floor(92*p.mp/p.maxMP),11,'#384e90')
+ txt(53,y+23,'체 '+p.hp+'/'+p.maxHP,P,10,true,true)
+ txt(146,y+23,'마 '+p.mp+'/'+p.maxMP,P,10,true,true)
+ txt(10,y+35,status.join(' · ')||jobs[p.job],danger?G:'#9eeed3',10)
  })
 }
 

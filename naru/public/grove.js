@@ -269,7 +269,7 @@ function field(ms){
  const stride=[0,1,2,3,3,2,1,0][Math.min(7,Math.floor(t*8))]*((p.x+p.y)%2?1:-1)
  bloom(x,y,ms,o)
  aura(p,x,y)
- artEffect(p,x,y)
+
  const artAge=s.now-(p.artFx?.[1]??-100)
  const pose=active?'':p.pose,age=s.now-p.posed
  const stage=pose==='take'?(age<.09?1:age<.26?2:3):pose==='bow'?(age<.14?1:age>.86?3:2):pose==='wave'?Math.floor(age*7)%2:0
@@ -288,7 +288,8 @@ function field(ms){
  }else{
   c.save()
   if(p.hidden)c.globalAlpha=.48
-  if(artAge<.48&&p.artFx[4]===me.z){
+  if(p.casting)play.player(x,y,p,face,1,0,false,'cast',.23,ms)
+  else if(artAge<.48&&p.artFx[4]===me.z){
    const n=p.artFx[0]-20
    const blade=p.job===1?![1,2,4].includes(n):p.job===2&&![1,4].includes(n)
    const beats=blade&&((p.job===2&&n===0)||n===5||n===6&&p.job===2)?2:1
@@ -298,6 +299,11 @@ function field(ms){
   c.restore()
   if(p.poisoned||p.protection)txt(x,y-41,p.poisoned?'독':'보호 '+p.protection,'#adeeba',10,true,true)
  }
+ artEffect(p,x,y)
+ if(s.now-p.healed<.7)txt(x,y-49-Math.floor((s.now-p.healed)*11),'+'+p.recovery,'#98ff9f',12,true,true)
+ if(s.now-p.evaded<.36)txt(x,y-47,'회피',P,11,true,true)
+ if(s.now-p.blocked<.23)for(let i=0;i<7;i++)line(x+8,y-23,x+8+11*Math.sin(i),y-23+11*Math.cos(i),G)
+ if(s.now-p.revived<.65)for(let i=-3;i<=3;i++)box(x+i*4,y-50*(s.now-p.revived),1,9,i%2?P:G)
  if(p.spell&&active){
  let [a,b]=[[0,1],[-1,0],[1,0],[0,-1]][face],end=p.reach*27,front=Math.min(end,dt*.83)
  for(let j=Math.max(0,Math.round((dt-145)*.9));j<front;j++){

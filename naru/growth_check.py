@@ -83,7 +83,7 @@ for j in range(1,5):
     p.update(z=1,x=3,y=7)
     m.update(x=4,y=7,hp=100)
     act('skill')
-    assert p['mp']==24 and p['job']==j
+    assert p['mp']==w.limits(p)[1]-6 and p['job']==j
 print('PASS four class skills')
 for j,command in enumerate('웃음 울음 분노 놀람 하트 인사 춤 앉기 잠 박수'.split()):
     w.act('a',dict(a='chat',text='/'+command),2000+j)
