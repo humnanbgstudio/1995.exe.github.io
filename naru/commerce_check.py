@@ -28,8 +28,8 @@ def finish():
 ring=a['kit'][0]
 uid=ring['uid']
 with patch.object(w.secrets,'randbelow',return_value=0):
-    for _ in range(9):action('a','kit',op='upgrade',uid=uid)
-assert ring['plus']==9
+    for _ in range(10):action('a','kit',op='upgrade',uid=uid)
+assert ring['plus']==10
 cash=a['coin'];action('a','kit',op='upgrade',uid=uid)
 assert a['coin']==cash
 with patch.object(w.secrets,'randbelow',return_value=99):
@@ -38,7 +38,7 @@ with patch.object(w.secrets,'randbelow',return_value=99):
     assert ring['plus']==6
     action('a','kit',op='upgrade',uid=uid)
     assert ring['plus']==6
-print('PASS +9 cap, failure, downgrade, retention')
+print('PASS +10 cap, failure, downgrade, retention')
 for _ in range(7):action('a','stash',op='expand')
 assert a['capacity']==160 and a['coin']==cash-720-490-3000
 for bad in [-1,0,1.2,True,10000000000]:action('a','stash',op='deposit',n=bad)
@@ -72,6 +72,11 @@ assert sum(p['coin'] for p in (a,b))==saved
 action('b','trade',op='approve',id=r['id'],rev=r['rev'])
 assert server.db.execute('SELECT COUNT(*) FROM trade_log').fetchone()[0]==1
 for t in 'ab':assert json.loads(server.load_hero(t))['kit']==w.users[t]['kit']
+for t in 'ab':
+    server.sessions[t]=(t,time.monotonic()+60)
+    entry=server.command(t,dict(a='history'))['me']['history'][0]
+    assert entry[1 if t=='a' else 2]['goods']=={'0':4}
+    assert 'uid' not in json.dumps(entry)
 print('PASS revised offer, stale approval, bilateral settlement, receipt, replay')
 a['kit']=[w.instance('1-0-1')]
 begin();a['kit'][0]['life']=80
@@ -103,7 +108,7 @@ print('PASS recipes and resale ceiling')
 
 # Load a pre-v0.88 row with an equipped item and no vault fields.
 old=json.loads(w.serialize(a))
-for key in ('stones','vault','capacity','bank'):old.pop(key)
+for key in ('stones','vault','capacity','bank','stored'):old.pop(key)
 old.update(z=32,x=28,y=7,stamps=2,name='나루시험')
 old['wear'][7]=old['kit'][-1]['uid']
 server.store_hero('legacy',json.dumps(old))
@@ -122,3 +127,30 @@ assert chief['hp']==1
 w.camp_turn(chief,now+19,None)
 assert chief['hp']==chief['maxhp'] and not chief.get('engaged')
 print('PASS no regen during grace period, reset after arena abandoned')
+
+w.join('craft',0)
+hero=w.users['craft']
+hero.update(z=10,x=14,y=9,job=1,lv=30,stamps=5,coin=1500)
+hero['bag'][22]=30;hero['bag'][6]=20
+for n in (0,-1,True,0.5,31):
+    action('craft','stash',op='putGoods',i=22,n=n)
+assert not hero['stored']
+action('craft','stash',op='putGoods',i=22,n=30)
+w.disconnect('craft',w.users.pop('craft'))
+w.join('craft',0);hero=w.users['craft']
+assert hero['stored']=={'22':30} and not hero['bag'][22]
+hero.update(z=11,x=14,y=9)
+action('craft','make',key='chief-cloak')
+assert hero['stamps']==5 and hero['coin']==1500
+hero.update(z=10)
+for _ in range(2):action('craft','stash',op='getGoods',i=22,n=30)
+assert hero['bag'][22]==30 and not hero['stored']
+hero.update(z=11)
+for _ in range(2):action('craft','make',key='chief-cloak')
+assert not (hero['stamps'] or hero['coin'] or hero['bag'][6] or hero['bag'][22])
+assert len(hero['kit'])==1
+action('craft','kit',op='wear',uid=hero['kit'][0]['uid'])
+w.disconnect('craft',w.users.pop('craft'))
+w.join('craft',0)
+assert w.view(w.users['craft'],time.monotonic())['finery']==[2,0]
+print('PASS persisted materials, atomic recipe, duplicate attempts and public cloak')

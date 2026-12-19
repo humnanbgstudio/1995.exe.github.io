@@ -360,8 +360,8 @@ function field(ms){
  if(ms-e.at>710)sparks.splice(j,1);else moment(x,y-14,ms,e)
  }
  c.translate(left,top)
- roster()
  const boss=me.z===32&&me.x>=31&&s.mobs.find(v=>v.role==='두령')
+ roster(boss?46:0)
  if(boss){
   const pct=100*boss.hp/boss.maxhp
   const state=boss.targetTiles?.length?'예고 · '+boss.pattern:boss.opening>s.now?'반격 기회':boss.ward?'호위 방어 · 피해 ⅓':boss.engaged&&me.x<33?'거처로 복귀 '+Math.max(0,Math.ceil(18-s.now+(boss.lastSeen||s.now)))+'초':boss.state

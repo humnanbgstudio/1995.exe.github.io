@@ -50,6 +50,14 @@ async def run():
             change=await request(ws)
             assert 'vault' in change['unset'] and change['me']['kit'][0]['plus']==2
             print('PASS delta, nested item mutation and vault removal')
+            server.world.join('guest',0)
+            guest=server.users['guest']
+            guest.update(z=10,x=9,y=15,last=time.monotonic())
+            server.world.personal_trade('test',dict(op='ask',peer=guest['id']),time.monotonic())
+            assert server.world.trades
+        await asyncio.sleep(.05)
+        assert not server.world.trades
+        print('PASS socket disconnect cancels pending trade')
         async with socket() as ws:
             result=await request(ws)
             assert not result.get('delta') and result['me']['kit'][0]['plus']==2

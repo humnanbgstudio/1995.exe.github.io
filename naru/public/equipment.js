@@ -10,6 +10,14 @@ function inventoryArt(r){
  const hi=['#c3b09a','#d8d5c5','#ebbe7d','#a9cee7','#df6559','#9edbd2','#ffcc58'][t]
  const metal=['#997554','#8f8580','#9d7042','#486587','#983731','#528588','#a5682d'][t]
  const gem=(x,y)=>oval(x,y,t>3?4:3,4,mid,hi)
+ if(r.key==='chief-cloak'){
+  for(let j=0;j<18;j++){
+   const w=4+Math.floor(j/3)
+   box(-w,j-9,w*2,1,D);box(1-w,j-9,w*2-2,1,j===16?G:'#932c33')
+   if(j<16)box(-2,j-9,3,1,'#d5784d')
+  }
+  box(-3,-8,6,2,G);return
+ }
  if(r.zone===1||r.zone===25){
   const tusk=r.zone===1
   for(let i=0;i<17;i++){
@@ -144,7 +152,7 @@ function gearInfo(item,page,index){
  ]:[
   [active?'해제':'착용',act(active?'off':'wear')],
   ...(!active&&slot===7?[['오른반지에 착용',act('wear',8)]]:[]),
-  ...(item.plus<9?[[city.forge[1][item.plus]+'냥 강화 · 공격 +1',()=>forgeConfirm(item,back)]]:[]),
+  ...(item.plus<city.forge[0].length?[[city.forge[1][item.plus]+'냥 강화 · 공격 +1',()=>forgeConfirm(item,back)]]:[]),
   ...(!active?[[r.sell+'냥 판매',()=>menu('판매 확인',[r.name+' +'+item.plus+' · 미착용',r.sell+'냥 수령 · 능력치 변동 없음'],[[r.sell+'냥에 판매',act('sell')],['취소',back]])]]:[])]
  menu(r.name+' +'+(item.plus||0),[
   city.grades[r.grade]+' · '+city.parts[slot]+' · '+(jobs[r.job]&&r.job?jobs[r.job]:'공용')+' '+r.lv+'성',
@@ -166,7 +174,7 @@ function cabinetKey(k){
 }
 function previewGear(x,y){
  c.save();c.translate(x,y);c.scale(2,2)
- traveler.draw(0,0,0,{weapon:me.armed?1:0,attack:Infinity},[me.slots[1]?me.slots[1]-2:0,0,me.design?.hair||0,me.design,me.hideHat?0:me.slots[2],me.job,wornTiers(me)])
+ traveler.draw(0,0,0,{weapon:me.armed?1:0,attack:Infinity},[me.slots[1]?me.slots[1]-2:0,0,me.design?.hair||0,me.design,me.hideHat?0:me.slots[2],me.job,wornTiers(me),me.finery])
  c.restore()
 }
 function paperDoll(rows,selected){

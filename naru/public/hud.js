@@ -196,7 +196,7 @@ function objective(){
 }
 function mission(){
  const [a,b,z]=objective()
- menu('의뢰와 길잡이',[a,b,'두령의 인장 '+me.stamps+'개 · 마을에서 교환'],[[!me.job&&me.lv>=5?'전직 J':'길 안내',()=>!me.job&&me.lv>=5?key('KeyJ'):guideToZone(z)],['지도',()=>atlas()],['수련 일지',journey],['인장 5개 → 산채두령망토',()=>kitAction('stamp')]])
+ menu('의뢰와 길잡이',[a,b,'두령의 인장 '+me.stamps+'개 · 교환 또는 대장간 제작'],[[!me.job&&me.lv>=5?'전직 J':'길 안내',()=>!me.job&&me.lv>=5?key('KeyJ'):guideToZone(z)],['지도',()=>atlas()],['수련 일지',journey],['인장 5개 → 산채두령망토',()=>kitAction('stamp')]])
 }
 function radar(){
  const u=x=>me.z?455+x*6:460+x*11,v=y=>me.z?89+y*4:94+y*5

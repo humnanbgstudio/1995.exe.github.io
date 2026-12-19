@@ -262,6 +262,22 @@ function draw(x,y,f,m={},parts=[]){
  const uniform=[null,armors[3],['#141522','#252639','#374772','#567299'],['#241d36','#453265','#77538d','#bc89ba'],['#25443f','#619485','#c9dbbd','#fff3d2']][job]
  const cloth=uniform||armors[dress]||dyes[d.cloth]||['#513b30','#a57d53','#d5b683','#f1d69e'],dark=['#34292b','#69503b','#957451','#bd9b68']
  const trim=edging[d.body]||['#213233','#36514d','#54756c','#96a687']
+ const [cape,rank]=parts[7]||[]
+ function mantle(){
+  const burgundy=cape===2,base=burgundy?'#782034':'#443554',lit=burgundy?'#bb4237':'#715789'
+  for(let j=0;j<24;j++){
+   const w=dx?4+Math.floor(j/6):8+Math.floor(j/5)
+   const x=n-dx*(5+Math.floor(j/2)+round(swing*3)),y=b+j
+   box(x-w,y,2*w+1,1,ink)
+   if(j===23)continue
+   box(x-w+1,y,2*w-1,1,j===21?'#ce8743':base)
+   if(j<21){
+    box(x-w+2,y,2,1,lit);box(x+Math.floor(j/9),y,2,1,lit)
+    if(burgundy&&Math.abs(j-9)<=4)for(const sign of [-1,1])dot(x+sign*(4-Math.abs(j-9)),y,G)
+   }
+  }
+ }
+ if(cape&&!rear)mantle()
  const shoe=[ink,'#72412c','#bf8648','#edbd71']
  function leg(i){
   const [X,Y]=a.feet[i],far=dx&&i!==near
@@ -507,6 +523,13 @@ function draw(x,y,f,m={},parts=[]){
   const colors=hat===7?[ink,'#364453','#77828b','#afc1c5']:[ink,'#52292b','#8d3c34','#bc6c4a']
   for(let j=-2;j<=4;j++)band(n,top+j,Math.min(7,5+j),colors)
   box(n-7,top+4,15,1,G);box(n-1,top+3,3,3,colors[1])
+ }
+ if(cape&&rear)mantle()
+ if(cape&&!rear)box(n-dx*4-2,b+2,4,2,G)
+ if(rank){
+  const x=u-5-dx*3,y=cape&&rear?b+18:belt
+  box(x-1,y-1,12,3,ink)
+  for(let j=0;j<rank;j++)dot(x+j,y,j%2?P:rank<5?'#b69069':rank<9?'#78cbd0':G)
  }
  c.restore();return a
 }

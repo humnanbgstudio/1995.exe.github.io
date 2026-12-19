@@ -64,7 +64,9 @@ def listener(game,port,local_origin=None):
             pass
         return ws.respond(HTTPStatus.UNAUTHORIZED,'Sign in first')
 
+    connections={}
     async def client(ws):
+        connections[ws.session_id]=ws
         frames=Frames()
         start=time.monotonic()
         count=0
@@ -93,6 +95,13 @@ def listener(game,port,local_origin=None):
             return
         except (ValueError,TypeError,KeyError,IndexError,AttributeError,RecursionError):
             await ws.close(1007)
+        finally:
+            if connections.get(ws.session_id) is ws:
+                del connections[ws.session_id]
+                with game.lock:
+                    token=game.session(ws.session_id)
+                    deal=game.world.trades.get(token)
+                    if deal:game.world.close_trade(deal,'접속 종료 · 거래 취소')
 
     return serve(client,'127.0.0.1',port,process_request=check,compression=None,
                  max_size=1024,max_queue=4,ping_interval=15,ping_timeout=12,close_timeout=2)

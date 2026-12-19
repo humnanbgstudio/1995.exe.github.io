@@ -48,21 +48,21 @@ function guide(p){
  p.grave?'묘비 '+zones[p.grave[0]]+' '+p.grave[1]+','+p.grave[2]:p.quest?'K 기술 · L 재료 · Shift+P 약':'달조각 '+Math.min(3,p.shard)+'/3 · '+(p.shard>=3?'연화 F':'쉼표 줍기')]
  list.forEach((t,i)=>txt(450,316+i*16,t,i===3||!i&&p.invite?'#872b28':D))
 }
-function roster(){
+function roster(offset=0){
  if(me.invite){
- bevel(8,7,228,22,'#62352d',G,D)
- txt(15,23,me.invite.name+'님의 초대 · G 확인',P)
- button(18,22,228,22,groupMenu)
+ bevel(8,7+offset,228,22,'#62352d',G,D)
+ txt(15,23+offset,me.invite.name+'님의 초대 · G 확인',P)
+ button(18,22+offset,228,22,groupMenu)
  }
  if(s.party.length){
-  const y=me.invite?35:5
+  const y=offset+(me.invite?35:5)
   bevel(6,y,80,19,'#412625',G,B)
   txt(46,y+14,foldParty?'일행 펼치기':'일행 접기',P,12,true)
   button(16,y+15,80,19,()=>foldParty=!foldParty)
   if(foldParty)return
  }
  s.party.forEach((p,i)=>{
- const y=(me.invite?62:27)+i*39
+ const y=offset+(me.invite?62:27)+i*39
  const danger=p.hp*4<=p.maxHP,dist=Math.abs(p.x-me.x)+Math.abs(p.y-me.y)
  const casting=s.party.find(q=>q.casting?.[0]===p.id)
  const status=[p.death?'혼령':'',p.guard?'방어':'',p.protection?'보호 '+p.protection:'',p.poisoned?'중독':'',s.now-p.healed<1?'회복':''].filter(Boolean)

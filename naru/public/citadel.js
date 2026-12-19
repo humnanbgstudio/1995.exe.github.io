@@ -235,35 +235,38 @@ function cityGround(z,W=z===32?1316:812){
    const u=920+rand(385),v=95+rand(380)
    disk(u,v,7,4,pick(['#856147','#886046','#986b48']))
   }
-  // Broken ledges above the pass and above the narrow southern footpath.
-  for(const top of [82,339]){
-   for(let x=753;x<923;x+=4){
-    const y=top+Math.round(Math.sin(x/19)*5+Math.sin(x/7)*3)+rand(3)
-    box(x,y,5,97,'#3d302b')
-    box(x,y+94,5,9,'#382b2944')
-    box(x,y,5,7,'#767144')
-   }
-   for(let row=0;row<4;row++){
-    for(let x=750+rand(7);x<913;){
-     const w=Math.min(929-x,17+rand(23)),y=top+row*23+rand(6)+Math.round(Math.sin(x/18)*5)
-     const h=22+rand(8),tone=pick(['#594739','#695345','#644b3e'])
-     disk(x+(w>>1),y+h-3,w>>1,6,'#342a28')
-     for(let i=0;i<w;i+=2){
-      const d=Math.max(0,5-Math.min(i,w-i)),j=y+d+Math.floor(i/9)
-      box(x+i,j,2,h-d,i<4?'#796550':i>w-7?'#473632':tone)
-      box(x+i,j,2,4+rand(3),row?'#927860':'#868048')
-      box(x+i,j,2,1,row?'#baa077':'#a5a052')
-      if(rand(5)===0)box(x+i,j+7,2,4+rand(9),'#40303570')
-     }
-     if(!row||rand(5)===0)reed(x+5,y+2)
-     x+=w
-    }
+  // Cut the stream and its banks as one winding channel under the crossing.
+  for(let y=42;y<441;y++){
+   const mid=840+Math.round(13*Math.sin(y/32)+4*Math.sin(y/7))
+   const width=58-Math.max(0,y-410)+Math.round(8*Math.cos(y/18)+3*Math.cos(y/5))
+   for(const [r,color] of [[width+16,'#755942'],[width+10,'#543933'],[width,'#302931'],[width-7,'#1c3841'],[width-19,'#29545a']])
+    box(mid-r,y,2*r,1,color)
+   if(rand(3)===0)box(mid-24+rand(48),y,1+rand(8),1,pick(['#62938a','#40746d','#163843']))
+   if(y%11===0)for(const d of [-1,1]){
+    const x=mid+d*(width+rand(17)),r=8+rand(10)
+    disk(x,y+4,r+2,9,'#33272a');disk(x,y,r,9,'#675045')
+    disk(x-2,y-4,r-2,6,pick(['#917254','#897256','#898146']))
+    line(x-r+2,y-5,x,y-9,'#bf9d6b')
+    if(rand(4)===0)reed(x,y-7)
    }
   }
   for(let i=0;i<19;i++){
-   const x=745+i*10,y=257-Math.floor(i*1.1)
-   wood(x,y,10,94);box(x,y,2,94,'#c49357');box(x+8,y,2,94,'#4a2b21')
-   for(const j of [0,92]){wood(x,y+j,10,4);if(i%3===0)wood(x,y+j-19,6,24)}
+   const x=745+i*10,y=235+Math.round(6*Math.sin(i*.18))+rand(3)
+   const len=87+rand(8)
+   box(x,y+6,10,len,'#302326');wood(x,y,9,len);box(x,y,1,len,'#c49357')
+   if(i%4===1)line(x+7,y+len,x+4,y+len-10,'#47302a')
+   for(const j of [1,87]){
+    if(i%3===0)wood(x,y+j-15,5,21)
+    for(let k=0;k<2;k++)line(x,y+j-11+(i%3?3:0)+k,x+10,y+j-11+((i+1)%3?3:0)+k,k?'#4b3326':'#deb075')
+   }
+  }
+  for(const [x,y] of [[147,216],[1014,189]]){
+   prop(z,x,y,()=>{
+    disk(0,0,24,6,'#30232170');wood(-22,-29,4,29);wood(17,-30,4,30)
+    line(-21,-26,19,-26,B)
+    for(let a=-15;a<=12;a+=9){box(a,-25,6,12,'#743024');box(a+1,-25,3,9,'#d88346')}
+    disk(0,-5,10,8,D);disk(0,-9,10,4,'#908376');disk(0,-9,8,3,'#673528')
+   })
   }
   for(let x=934;x<1291;x+=11)wood(x,53+rand(7),10,35)
   for(const y of [210,355])prop(z,940,y,()=>pennant(0,0,'#b93323'))

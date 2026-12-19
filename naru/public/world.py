@@ -123,7 +123,7 @@ def save(t,p):
     if p['z'] not in p.setdefault('visited',[]):p['visited'].append(p['z'])
     store_hero(t,serialize(p))
 def serialize(p):
-    return json.dumps({k:p[k] for k in ('name','hp','mp','lv','xp','coin','pot','blade','shard','quest','armed','charge','book','job','bag','gear','owned','slots','design','changes','arts','training','med','bosses','death','grave','potion_at','version','miss','cool','z','x','y','face','bar','autoLoot','cacheFound','visited','trialKills','kit','wear','hideHat','starterClaimed','stamps','campCache','stones','bank','capacity','vault')})
+    return json.dumps({k:p[k] for k in ('name','hp','mp','lv','xp','coin','pot','blade','shard','quest','armed','charge','book','job','bag','gear','owned','slots','design','changes','arts','training','med','bosses','death','grave','potion_at','version','miss','cool','z','x','y','face','bar','autoLoot','cacheFound','visited','trialKills','kit','wear','hideHat','starterClaimed','stamps','campCache','stones','bank','capacity','vault','stored')})
 def occupant(z,x,y,skip=None):
     return next((q for q in users.values() if q is not skip and q['z']==z and not dist(q,x,y)),None)
 
@@ -178,6 +178,7 @@ def join(t,look,design=None):
     p.setdefault('bank',0)
     p.setdefault('capacity',64)
     p.setdefault('vault',[])
+    p.setdefault('stored',{})
     p.setdefault('wear',[None]*len(parts))
     p.setdefault('hideHat',False)
     p.setdefault('bar',[None]*7)
@@ -491,12 +492,27 @@ for z,slot,name in [(1,6,'멧돼지의어금니'),(2,10,'달그늘망토'),(3,6,
         (17,7,'물빛반지'),(18,4,'숯장이장갑'),(19,6,'불꽃목걸이'),(24,4,'청동손목띠'),(25,6,'쥐왕의송곳니'),
         (30,9,'흑철허리띠'),(31,7,'순은결정반지'),(32,10,'산채두령망토'),(33,5,'숯빛신')]:
     define('z'+str(z),name,0,slot,max(1,minimum[z]),3 if z in (5,19,31,32) else 2,2,z)
-upgrade_rules=([100,100,90,80,70,60,50,40,30],[60,90,120,160,230,340,490,720,1000],[0,0,1,1,1,2,2,3,3],8)
+define('chief-cloak','산채두령의망토',0,10,30,3,3)
+catalog['chief-cloak'].update(buy=0,recipe=None,defense=2)
+cloak_recipe=dict(key='chief-cloak',stamps=5,goods=[[22,30],[6,20]],fee=1500)
+upgrade_rules=([100,100,90,80,70,60,50,40,30,15],[60,90,120,160,230,340,490,720,1000,1800],[0,0,1,1,1,2,2,3,3,5],8)
 # Prices include a coin sink greater than any resale value.
 define('work-ring','삼베매듭반지',0,7,5,0,1)
 catalog['work-ring'].update(buy=0,sell=6,recipe=None)
 workshop={'work-ring':('삼베매듭반지',0,4,30,2),'tea':('말린 약초',7,2,7,1),'stone':('연마석',9,2,12,2)}
 def make(t,p,key):
+    r=cloak_recipe
+    if key==r['key']:
+        if not near_npc(p,2):return '대장장이에게 가세요.'
+        if len(p['kit'])>=32:return '장비 가방이 가득 찼습니다.'
+        if p['stamps']<r['stamps'] or p['coin']<r['fee'] or any(p['bag'][i]<n for i,n in r['goods']):
+            return '인장, 재료와 금전을 확인하세요.'
+        item=dict(instance(key),method='craft')
+        p['stamps']-=r['stamps'];p['coin']-=r['fee']
+        for i,n in r['goods']:p['bag'][i]-=n
+        p['kit'].append(item)
+        save(t,p)
+        return catalog[key]['name']+' 제작 완료'
     if key not in workshop:return '제작법을 확인하세요.'
     name,i,count,cost,npc=workshop[key]
     if not near_npc(p,npc):return '장인 곁으로 이동하세요.'
@@ -513,7 +529,22 @@ def make(t,p,key):
 def stash(t,p,d):
     if not near_npc(p,0):return '주모 연화에게 가세요.'
     op=d.get('op')
-    if op=='expand':
+    box=p['stored']
+    if op=='sort':
+        p['vault'].sort(key=lambda o:(catalog[o['key']]['slot'],-o['plus'],o['key']))
+    elif op in ('putGoods','getGoods'):
+        i,n=d.get('i'),d.get('n')
+        if type(i)!=int or not 0<=i<len(p['bag']) or type(n)!=int or n<=0:return '재료와 수량을 확인하세요.'
+        k=str(i);have=box.get(k,0)
+        if op=='putGoods':
+            if not have and len(box)+len(p['vault'])>=p['capacity']:return '빈칸이 필요합니다.'
+            if n>p['bag'][i]:return '보유량이 부족합니다.'
+        else:
+            if n>have:return '보관량이 부족합니다.'
+            n=-n
+        p['bag'][i]-=n;box[k]=have+n
+        if not box[k]:del box[k]
+    elif op=='expand':
         if p['capacity']>=160 or p['coin']<500:return '160칸 한도와 500냥을 확인하세요.'
         p['capacity']+=16;p['coin']-=500
     elif op in ('deposit','withdraw'):
@@ -522,7 +553,7 @@ def stash(t,p,d):
         if type(n)!=int or not 0<n<=p[src]:return '금액을 확인하세요.'
         p[src]-=n;p[dst]+=n
     elif op in ('put','get'):
-        src,dst,limit=(p['kit'],p['vault'],p['capacity']) if op=='put' else (p['vault'],p['kit'],32)
+        src,dst,limit=(p['kit'],p['vault'],p['capacity']-len(box)) if op=='put' else (p['vault'],p['kit'],32)
         item=next((o for o in src if o['uid']==d.get('uid')),None)
         if not item or item['uid'] in p['wear'] or len(dst)>=limit:return '장착 여부와 빈칸을 확인하세요.'
         src.remove(item);dst.append(item)
@@ -630,6 +661,12 @@ def instance(key,source=None):
                 monster=source['k'] if source else None,rat=(source.get('role') or source.get('rat','')) if source else '')
 def outfit(p):
     return [(catalog[r['key']],r) for r in p.get('kit',[]) if r['uid'] in p.get('wear',[])]
+def finery(p):
+    equipped={o['uid']:o for o in p.get('kit',[])}
+    worn=[equipped.get(uid,{}) for uid in p.get('wear',[])]
+    cape=worn[10].get('key') if len(worn)>10 else None
+    return [2 if cape=='chief-cloak' else int(bool(cape)),max((o.get('plus',0) for o in worn),default=0)]
+
 def wardrobe(p):
     return [next((catalog[r['key']]['tier'] for r in p.get('kit',[]) if r['uid']==uid),0)
             if i!=3 or not p.get('hideHat') else 0 for i,uid in enumerate(p.get('wear',[])[:4])]
@@ -700,7 +737,7 @@ def kit_action(t,p,d):
         elif op=='upgrade':
             lvl=item['plus']
             rates,fees,stones,drop=upgrade_rules
-            if not 0<=lvl<9 or p['z'] not in peace:return '마을에서 +9까지 강화 가능합니다.'
+            if not 0<=lvl<len(rates) or p['z'] not in peace:return '마을에서 +10까지 강화 가능합니다.'
             if d.get('level',lvl)!=lvl:return '강화 단계가 바뀌었습니다.'
             if p['coin']<fees[lvl] or p['stones']<stones[lvl]:return '연마석 또는 금전이 부족합니다.'
             p['coin']-=fees[lvl];p['stones']-=stones[lvl]
@@ -1542,7 +1579,7 @@ def party_view(p,now):
     return {k:p[k] for k in ('id','name','hp','lv','job','z','mp','x','y')} | effects(p,now) | dict(
         maxHP=hp,maxMP=mp,casting=casting,death=bool(p['death']),guard=p.get('guard',0)>now)
 def view(p,now):
-    return {k:p[k] for k in ('x','y','lv','face','look','design','gear','blade','slots','hideHat','id','name','armed','spell','atk','hit','hp','pose','posed','bloom','book','job','skill','death')}|effects(p,now)|dict(wardrobe=wardrobe(p),casting=bool(p.get('casting')),shielded=p.get('shield',0)>now and p.get('absorb',0)>0 or p.get('guard',0)>now,emote=p.get('emote','') if now-p.get('emoted',0)<2 else '',pickupFace=p.get('pickupFace',0),reachItem=p.get('reachItem',False),aim=p.get('aim',0),reach=p.get('reach',1),swing=now-p['atk']<.24,flash=now-p['hit']<.2)
+    return {k:p[k] for k in ('x','y','lv','face','look','design','gear','blade','slots','hideHat','id','name','armed','spell','atk','hit','hp','pose','posed','bloom','book','job','skill','death')}|effects(p,now)|dict(wardrobe=wardrobe(p),finery=finery(p),casting=bool(p.get('casting')),shielded=p.get('shield',0)>now and p.get('absorb',0)>0 or p.get('guard',0)>now,emote=p.get('emote','') if now-p.get('emoted',0)<2 else '',pickupFace=p.get('pickupFace',0),reachItem=p.get('reachItem',False),aim=p.get('aim',0),reach=p.get('reach',1),swing=now-p['atk']<.24,flash=now-p['hit']<.2)
 
 # Geometry is static. Reuse the admission map during a burst of logins.
 _walk_grid=None
@@ -1566,12 +1603,12 @@ def play(t,d,look,design=None,nearby=False):
         notice=act(t,d,now)
         p=users[t]
         notice=notice or p.pop('receipt','')
-        data=dict(deal=trade_view(t,now),me={k:v for k,v in p.items() if k!='vault' or near_npc(p,0)}|stats(p)|dict(checks=[requirements(p,i) for i in range(20,27)] if p['job'] else [],points=p['training']//balance['xpPerPoint'],need=need[min(99,p['lv'])],school=[skill_data(p['job'],i)|dict(check= requirements(p,i)) for i in [0,1,2,3,4]+([10] if p['job']==4 else [])] if p['job'] else []),terrain=[sorted(pond),sorted(stream),props] if d.get('a')=='join' else None,party=[party_view(q,now) for q in members(p)],players=[view(q,now) for q in users.values() if q['z']==p['z']],count=len(users),chat=chat,now=now,npcs=npcs,grove=grove if not d.get("a") or d.get("a")=="join" else None,
+        data=dict(deal=trade_view(t,now),me={k:v for k,v in p.items() if k not in ('vault','stored') or near_npc(p,0)}|stats(p)|dict(finery=finery(p),checks=[requirements(p,i) for i in range(20,27)] if p['job'] else [],points=p['training']//balance['xpPerPoint'],need=need[min(99,p['lv'])],school=[skill_data(p['job'],i)|dict(check= requirements(p,i)) for i in [0,1,2,3,4]+([10] if p['job']==4 else [])] if p['job'] else []),terrain=[sorted(pond),sorted(stream),props] if d.get('a')=='join' else None,party=[party_view(q,now) for q in members(p)],players=[view(q,now) for q in users.values() if q['z']==p['z']],count=len(users),chat=chat,now=now,npcs=npcs,grove=grove if not d.get("a") or d.get("a")=="join" else None,
                   mobs=[dict(m,ward=guarded(m),windup=m['z']==32 and m.get('state')=='공격' and not m.get('shot') and 0<m['next']-now<.19 and m.get('role') in ('보초','약탈꾼','칼잡이','호위칼잡이'),flash=now-m['hit']<.23) if not nearby or abs(m['x']-p['x'])<=16 and abs(m['y']-p['y'])<=14 or m.get('role')=='두령'
                         else {k:m[k] for k in ('id','x','y','k','hp','z','lv','maxhp')}|dict(far=True)
                         for m in mobs if p['z']==m['z'] and m['hp']],drops=[e for e in drops if e['z']==p['z'] and e['owner']==p['id']],notice=notice)
         if d.get('a')=='join':
-            data['city']=dict(forge=upgrade_rules,workshop=workshop,gear=catalog,parts=parts,grades=grades,curriculum=[[scroll(j,i) for i in range(20,27)] for j in range(1,5)],roads=roads,names=districts,residents=residents,minimum=minimum,
+            data['city']=dict(cloak=cloak_recipe,forge=upgrade_rules,workshop=workshop,gear=catalog,parts=parts,grades=grades,curriculum=[[scroll(j,i) for i in range(20,27)] for j in range(1,5)],roads=roads,names=districts,residents=residents,minimum=minimum,
                 sites=sites,walk=walk_grid())
     else:data=dict(notice=notice or '다시 입장해 주세요')
     return data

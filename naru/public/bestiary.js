@@ -243,12 +243,13 @@ const bestiary=(()=>{
   if(water)box(-1,-16,3,2,hi)
   if(stone)line(-2,-15,3,-16,hi)
  }
- function rogue({k,side,back,step,bite,role,prep,clock}){
+ function rogue({k,side,back,step,bite,role,prep,clock,age,left}){
   const lord=role==='두령',axe=lord||role==='도끼병',scout=role==='보초',bow=k===18,bag=role==='약탈꾼'
   const [fold,cloth,light]=lord?['#50202b','#a2312c','#e86239']:axe?['#382833','#794936','#bd8051']:bow?['#203436','#2c6248','#689251']:scout?['#28283a','#485570','#89919b']:bag?['#56402d','#976535','#c79648']:['#491e2b','#9c2d32','#de5234']
   const metal='#85818a',bright='#d1d0bd',skin='#e19962',shadow='#974832'
   const w=lord?11:axe?9:bow?5:scout?7:6,h=lord?10:axe?4:bag?-3:0
-  const reach=bite?5:prep?-3:0,lean=(side?reach:0)+(bag?3:0),low=(bite?3:prep?1:0)+(bag?3:0)
+  const load=lord&&prep&&left<.24,recover=lord&&!prep&&age>=.22&&age<.56
+  const reach=load?2:recover?3:bite?5:prep?-3:0,lean=(side?reach:0)+(bag?3:0),low=(lord?(bite?6:load?3:recover?2:prep?-1:0):bite?3:prep?1:0)+(bag?3:0)
   const arm=(x,y,u,v,col,depth=2)=>{
    for(let j=depth;j>=0;j--)for(let i=-j;i<=j;i++){
     const color=j===depth?ink:j?col:light
@@ -264,7 +265,9 @@ const bestiary=(()=>{
   }
   c.save();c.translate(lean,low-h)
   if(lord)for(const d of signs){
-   shape('#561d29',0,-30,d*11,-28,d*14,-3+h,d*2,-7+h)
+   shape('#561d29',0,-30,d*11,-28,d*(bite?20:17),-3+h,d*10,-5+h,d*7,-2+h,d*2,-7+h)
+   shape(cloth,d*8,-28,d*13,-24,d*15,-2,d*11,-5)
+   line(d*8,-27,d*14,-16,light)
    line(d*9,-23,d*12,-6+h,cloth)
   }
   if(bow){
@@ -283,6 +286,12 @@ const bestiary=(()=>{
   box(-w,-18+h/2,w*2,4,ink);box(-w,-17+h/2,w*2,1,'#996039');box(-1,-18+h/2,3,3,'#d5a556')
   for(const d of signs)if(axe||scout){
    oval(d*w,-26,5,4,fold);box(d*w-3,-28,6,3,lord?cloth:metal);box(d*w-3,-28,5,1,lord?'#eba049':bright)
+  }
+  if(lord)for(const d of signs){
+   for(let j=0;j<3;j++){
+    box(d*w-5,-30+j*3,11,3,ink);box(d*w-4,-30+j*3,9,2,j?'#834038':'#ba6435')
+    box(d*w-4,-30+j*3,6,1,'#e6a958')
+   }
   }
   if(back&&bag)parcel()
   c.save();c.translate((side?2:0)+(bag?2:0),-34)
@@ -315,17 +324,28 @@ const bestiary=(()=>{
    }
    if(!bite){line(hx,y,x+5,y,bright);box(x+4,y-1,3,3,metal)}
   }else{
-   const hx=bite?14:prep?5:9,hy=bite?-15:prep?-32:-18
+   const hx=lord?(load?10:recover?13:bite?17:prep?4:10):bite?14:prep?5:9
+   const hy=lord?(load?-35:recover?-12:bite?-9:prep?-33:-18):bite?-15:prep?-32:-18
    let dx=scout?(bite?21:6):axe?(bite?17:prep?-14:7):bite?16:prep?-7:7
    let dy=scout?(bite?0:-24):axe?(bite?10:prep?-14:-19):bite?3:prep?-15:-14
    if(bag){dx=Math.round(dx*.55);dy=Math.round(dy*.6)}
+   if(lord){
+    dx=load?6:prep?-20:bite?21:recover?22:9
+    dy=load?-22:prep?-13:bite?9:recover?-4:-23
+   }
    if(!side&&bite){dx=3;dy=back?-19:16}
    const u=hx+dx,v=hy+dy
    const shaft=(a,b)=>[Math.round(hx+dx*a+dy*b),Math.round(hy+dy*a-dx*b)]
    const [x0,y0]=shaft(axe?-.59:-.32,0)
    arm(x0,y0,u,v,'#965937',1)
    if(axe){
-    const r=lord?10:7
+    const r=lord?12:7
+    if(lord){
+     shape(ink,u-11,v-r,u,v-5,u+1,v+5,u-10,v+r,u-14,v+1)
+     shape(metal,u-10,v-r+3,u,v-3,u,v+3,u-9,v+r-3,u-12,v)
+     line(u-10,v-r+3,u-12,v,bright);line(u-12,v,u-9,v+r-3,ivory)
+     line(x0,y0,u,v,'#cc8941')
+    }
     shape(ink,u-6,v-r,u+2,v-r+2,u+7,v-r-1,u+9,v+4,u+4,v+r,u-6,v+4)
     shape(metal,u-4,v-r+2,u+5,v-r+2,u+7,v+3,u+3,v+r-2,u-4,v+3)
     line(u+6,v-r+2,u+7,v+3,bright);line(u+7,v+3,u+3,v+r-1,ivory)
@@ -347,7 +367,7 @@ const bestiary=(()=>{
  }
  return function(m,t,ms,age,dead){
   const k=m.k,clock=Math.floor(ms)+(m.id||0)*127
-  const pose={k,role:m.role,prep:m.windup||m.targetTiles?.length,rat:m.rat,side:m.face===1||m.face===2,back:m.face===3,clock,dead,
+  const pose={k,age,left:m.next-(s?.now||0),role:m.role,prep:m.windup||m.targetTiles?.length,rat:m.rat,side:m.face===1||m.face===2,back:m.face===3,clock,dead,
    walk:t<1,step:t<1?[0,2,1,0,-2,-1][Math.floor(Math.max(0,t)*6)]:0,bite:age>=0&&age<.22}
   if([2,4,16].includes(k))bat(pose)
   else if(k===7)serpent(pose)

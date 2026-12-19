@@ -1,4 +1,4 @@
-"""Repeat each nine-level path without changing a character or save."""
+"""Repeat each upgrade path without changing a character or save."""
 import random,csv,sys
 from pathlib import Path
 from public import world as w
@@ -9,7 +9,7 @@ def simulate(chances,fees,materials,drop,count=10000):
     for _ in range(count):
         tier=cost=mats=attempts=0
         record=0
-        while tier<9:
+        while tier<len(chances):
             cost+=fees[tier];mats+=materials[tier];attempts+=1
             if rng.randrange(100)<chances[tier]:
                 tier+=1

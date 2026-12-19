@@ -18,7 +18,7 @@ def prepare(w,p,job,lv,z,x,y,leader):
     p['hp'],p['mp']=w.limits(p)
     p["bag"][13]=30
 
-def choose(p,group,mobs,walk,now,skills=True,raid=False):
+def choose(p,group,mobs,walk,now,skills=True,raid=False,dodge=True,guards=True):
     x,y,j=p['x'],p['y'],p['job']
     def distance(m):return abs(x-m['x'])+abs(y-m['y'])
     alive=[q for q in group if not q['death']]
@@ -26,7 +26,7 @@ def choose(p,group,mobs,walk,now,skills=True,raid=False):
         return {} if any(q['job']==4 for q in alive) else dict(a='charm') if p['bag'][13] else {}
     if p.get('casting'):return {}
     blocked={(m['x'],m['y']) for m in mobs+group}
-    danger={tuple(c) for m in mobs for c in m.get('targetTiles',[])}
+    danger={tuple(c) for m in mobs for c in m.get('targetTiles',[])} if dodge else set()
     def route(goal):
         todo=collections.deque([(x,y,None)])
         seen={(x,y)}
@@ -56,11 +56,14 @@ def choose(p,group,mobs,walk,now,skills=True,raid=False):
         for i,needed in [(25,ratio<.52),(20,ratio<.8),(23,ratio<.84),(22,ratio<.94 and not any(q.get('protection') for q in alive)),(26,ratio<.7)]:
             if needed and ready(i):return cast(i)
     if p['hp']<p['maxHP']*.61 and p['pot'] and time.time()>=p['potion_at']:return dict(a='pot')
-    targets=[m for m in mobs if m['hp'] and (raid or m.get('role')!='두령' and m['x']<26)]
+    targets=[m for m in mobs if m['hp'] and (guards or not m.get('role','').startswith('호위')) and (raid or m.get('role')!='두령' and m['x']<26)]
     if not targets:return {}
     def score(m):
         priority=m.get('role') in ('호위궁수','궁수') and distance(m)<=5 and j in (2,3)
         return distance(m)-(5 if priority else 0)-(10 if raid and m.get('role','').startswith('호위') else 6 if raid and m.get('role')=='두령' else 0)
+    if raid and guards:
+        escorts=[m for m in targets if m.get('role','').startswith('호위')]
+        targets=escorts or targets
     m=min(targets,key=score)
     n=distance(m)
     dx,dy=m['x']-x,m['y']-y

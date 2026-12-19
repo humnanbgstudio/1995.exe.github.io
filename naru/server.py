@@ -130,7 +130,14 @@ def command(sid,d,nearby=False):
     look=users[t]['look'] if t in users else character(t)
     if look is None:return dict(needsLook=True)
     row=db.execute('SELECT data FROM designs WHERE hero_id=?',(t,)).fetchone() if t not in users else None
-    return world.play(t,d,look,json.loads(row[0]) if row else None,nearby=nearby)
+    history=d.get('a')=='history'
+    data=world.play(t,{'a':'sync'} if history else d,look,json.loads(row[0]) if row else None,nearby=nearby)
+    if history and 'me' in data:
+        def summary(o):
+            return dict(gear=[dict(key=g['key'],plus=g['plus']) for g in o['gear']],goods=o['goods'],coin=o['coin'])
+        entries=db.execute('SELECT created,first_hero,offers FROM trade_log WHERE first_hero=? OR second_hero=? ORDER BY rowid DESC LIMIT 10',(t,t))
+        data['me']['history']=[[stamp,*map(summary,json.loads(offers)[::1 if first==t else -1])] for stamp,first,offers in entries]
+    return data
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self,*args,**kw):super().__init__(*args,directory=str(ROOT/'public'),**kw)

@@ -152,6 +152,7 @@ function paint(ms){
  let h=55+lines.length*18+opts.length*23,y=Math.round(189-h/2)
  wood(55,y,330,h);panel(60,y+5,320,h-10)
  txt(220,y+25,title,B,16,true);if(itemArt.has(title))icon(title,107,y+20)
+ if(dialog.preview){c.save();c.translate(91,y+22);inventoryArt(dialog.preview);c.restore()}
  lines.forEach((t,i)=>txt(74,y+46+i*18,t,t.startsWith("부족")?"#912018":B,t.length>24?10:12))
  opts.forEach(([t],i)=>{let v=y+53+lines.length*18+i*23;bevel(76,v-13,284,20,'#764528','#ecc483',B);const id=dialog.icons?.[i];if(id!=null)ability(id,88,v-4);txt(id==null?85:102,v+1,((i+1)%10)+'. '+t,P,id==null?12:11);button(76,v-13,284,20,()=>choose(i))})
  txt(358,y+24,'×',B,16);button(347,y+6,28,24,()=>dialog=null)
@@ -354,6 +355,7 @@ function update(data){
  const previous=s?.deal
  s=data
  updateDeal(previous,s.deal)
+ if(me.history&&!s.deal)tradeHistory(me.history)
  for(let [,n,t,at] of s.chat)if(at>seen){
  let line=n+' 〉 '+t
  while(line){let k=1;c.font='12px neo';while(k<=line.length&&c.measureText(line.slice(0,k)).width<398)k++;add(line.slice(0,k-1),'#263651',3);line=line.slice(k-1)}

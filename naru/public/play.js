@@ -14,7 +14,7 @@ const play=(()=>{
  const cache=new Map()
  function gear(p){
   const [w,body,hat]=p.slots
-  return [body?body-2:p.gear&1?2:0,p.armed?(w===1?1:w===2||p.blade?3:2):0,p.design?.hair??p.look,p.design||{},p.hideHat?0:hat,p.job,wornTiers(p)]
+  return [body?body-2:p.gear&1?2:0,p.armed?(w===1?1:w===2||p.blade?3:2):0,p.design?.hair??p.look,p.design||{},p.hideHat?0:hat,p.job,wornTiers(p),p.finery]
  }
  let mood='',until=0
  function key(k){
