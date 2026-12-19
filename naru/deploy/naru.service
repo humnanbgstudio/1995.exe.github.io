@@ -1,0 +1,24 @@
+[Unit]
+Description=Jeomunnaru shared world
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=naru
+StateDirectoryMode=0700
+WorkingDirectory=/opt/naru
+Environment=YEOUL_DB=/var/lib/naru/world.sqlite
+Environment=NARU_PROXY=1
+ExecStart=/usr/bin/python3 -B server.py
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+Restart=on-failure
+RestartSec=2
+MemoryMax=240M
+TasksMax=80
+
+[Install]
+WantedBy=multi-user.target

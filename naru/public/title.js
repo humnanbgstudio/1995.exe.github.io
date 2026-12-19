@@ -135,11 +135,15 @@ function titleScreen(ms){
   button(112,y,196,29,()=>selectTitle(i))
  })
  txt(210,427,'↑ ↓ 선택　　Enter 결정',P,12,true,true)
- if(solo){
-  txt(210,450,'진행 기록은 이 브라우저에 저장됩니다',G,12,true,true)
+ if(solo||location.protocol==='https:'){
+  txt(210,450,solo?'이 브라우저에만 저장 · 혼자 하기':'중앙 서버 · 친구와 함께하기',G,12,true,true)
+  if(!solo){
+   txt(543,425,'이전 1인 저장 열기',P,12,true,true)
+   button(468,406,150,26,()=>location.assign(new URL('naru/public/?solo=1',dosRoot)))
+  }
   bevel(468,436,150,26,'#251e32','#ae7661','#140e21')
   txt(543,454,'1995.exe  DOS 복귀',P,12,true)
-  button(468,436,150,26,()=>window.top.location.href=new URL("../../",location.href).href)
+  button(468,436,150,26,()=>window.top.location.href=dosRoot.href)
  }
 }
 function selectTitle(i){

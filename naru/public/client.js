@@ -286,7 +286,8 @@ async function poll(){
  busy=true
  const d=queue.shift()||{a:me?'sync':'join'}
  try{
- let res=solo?null:await fetch('/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d),signal:AbortSignal.timeout(3500)})
+ let res=solo?null:await fetch('play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d),signal:AbortSignal.timeout(3500)})
+ if(res&&!res.ok)throw Error('world unavailable')
  let data=solo?await solo.play(d):await res.json()
  if(data.authRequired||data.needsLook){location.reload();return}
  if(!data.me){queue=[{a:'join'}];held=''}
@@ -296,7 +297,7 @@ async function poll(){
  }catch(error){console.error(error);if(!disconnected)add('서버에 연결할 수 없습니다. 재시도 중…');disconnected=true;held=''}
  finally{busy=false;if(queue.length)queueMicrotask(poll)}
 }
-document.fonts.load('12px neo').then(()=>{
+if(document.body.dataset.mode!=='launcher')document.fonts.load('12px neo').then(()=>{
  ctx.scale(2,2);ctx.imageSmoothingEnabled=false
  maps=[village()];frame=layer(640,480,paper)
  requestAnimationFrame(paint);poll()

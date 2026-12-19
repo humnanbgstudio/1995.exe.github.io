@@ -6,6 +6,7 @@ ROOT=Path(__file__).resolve().parent
 db=sqlite3.connect(os.environ.get('YEOUL_DB',ROOT/'play03.sqlite'),check_same_thread=False)
 db.execute('CREATE TABLE IF NOT EXISTS hero(token TEXT PRIMARY KEY, data TEXT)')
 db.execute('CREATE TABLE IF NOT EXISTS hero_v04(token TEXT PRIMARY KEY, data TEXT)')
+proxy=os.environ.get('NARU_PROXY')=='1'
 lock=threading.Lock()
 from public import world
 from public.world import users, mobs, leave, save
@@ -100,7 +101,7 @@ def authenticate(d,c,ip):
         else:
             if row:return dict(error='이미 사용 중인 아이디입니다.'),None
             token=secrets.token_hex(32)
-            if old and db.execute('SELECT 1 FROM hero WHERE token=? AND NOT EXISTS(SELECT 1 FROM accounts WHERE hero_id=?)',(old,old)).fetchone():
+            if not proxy and old and db.execute('SELECT 1 FROM hero WHERE token=? AND NOT EXISTS(SELECT 1 FROM accounts WHERE hero_id=?)',(old,old)).fetchone():
                 token=old
             db.execute('INSERT INTO accounts(login,salt,password,hero_id) VALUES(?,?,?,?)',(login,salt,hashed,token))
             db.commit()
@@ -115,6 +116,8 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self,*args,**kw):super().__init__(*args,directory=str(ROOT/'public'),**kw)
     def log_message(self,*args):pass
     def do_GET(self):
+        if proxy and not re.fullmatch(r'/(?:index[.]html|[a-z0-9-]+[.](?:js|png|woff2))?',self.path.split('?')[0]):
+            return self.send_error(404)
         if self.path.split('?')[0] in ('/','/index.html'):
             body=(ROOT/'public/index.html').read_bytes().replace(b'data-mode="solo"',b'data-mode="server"')
             self.send_response(200)
@@ -132,8 +135,10 @@ class Handler(SimpleHTTPRequestHandler):
             if not 0<n<1024:raise ValueError
             d=json.loads(self.rfile.read(n))
             c=SimpleCookie(self.headers.get('Cookie',''))
+            if proxy and self.headers.get('Origin')!='https://'+self.headers.get('Host',''):
+                return self.send_error(403)
             if self.path=='/account':
-                with auth_lock:result,new=authenticate(d,c,self.client_address[0])
+                with auth_lock:result,new=authenticate(d,c,self.headers.get('X-Real-IP') if proxy else self.client_address[0])
                 return self.reply(result,new)
             sid=c['naru'].value if 'naru' in c else ''
             with lock:
@@ -151,7 +156,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Cache-Control','no-store')
         if cookie is not None:
-            self.send_header('Set-Cookie',f'naru={cookie}; Path=/; Max-Age={86400 if cookie else 0}; HttpOnly; SameSite=Strict')
+            scope='/naru/; Secure' if proxy else '/'
+            self.send_header('Set-Cookie',f'naru={cookie}; Path={scope}; Max-Age={86400 if cookie else 0}; HttpOnly; SameSite=Strict')
         self.send_header('Content-Type','application/json')
         self.send_header('Content-Length',str(len(body)))
         self.end_headers();self.wfile.write(body)

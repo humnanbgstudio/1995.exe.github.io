@@ -13,6 +13,7 @@ function openAccount(action){
  form.querySelector('p').textContent=find?
  (saved?'이 브라우저에 저장된 아이디입니다.':'이 브라우저에 저장한 아이디가 없습니다.')+' 비밀번호 재설정은 지원하지 않습니다.':
  signup?'실명과 이메일은 쓰지 마세요. 비밀번호를 잊으면 재설정할 수 없습니다.':'게임 전용 아이디와 비밀번호를 입력하세요.'
+ if(!solo&&!find)form.querySelector('p').textContent=signup?'중앙 서버에 새 계정을 만듭니다. 실명·이메일과 다른 서비스 비밀번호는 쓰지 마세요. 비밀번호는 재설정할 수 없습니다.':'중앙 서버 계정으로 로그인하세요. 이전 1인용 계정은 별도입니다.'
  if(solo&&!find)form.querySelector('p').textContent='이 브라우저에만 저장됩니다. 실명과 다른 곳에서 쓰는 비밀번호는 입력하지 마세요.'
  const field=form.elements.login
  field.value=signup?'':saved
@@ -60,7 +61,7 @@ form.onsubmit=async e=>{
 }
 async function accountRequest(data){
  if(solo)return solo.account(data)
- const res=await fetch('/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+ const res=await fetch('account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
  return await res.json()
 }
 let lookMessage=''
