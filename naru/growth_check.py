@@ -78,7 +78,7 @@ for i in range(5):w.tick(1016+i)
 assert (dog['x'],dog['y'])==(dog['sx'],dog['sy'])
 print('PASS respawn, double attack, potion, death, revival, return')
 for j in range(1,5):
-    p.update(z=0,job=0,skill=0,legacy=0,mp=30)
+    p.update(z=0,lv=5,job=0,skill=0,legacy=0,mp=30)
     act('job',i=j)
     p.update(z=1,x=3,y=7)
     m.update(x=4,y=7,hp=100)

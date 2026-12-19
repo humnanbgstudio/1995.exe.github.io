@@ -10,16 +10,16 @@ NAMES = '산토끼 불여우 그늘박쥐 들쥐 월식왕 들개 멧돼지 물�
 SPACING = 1.12
 SEARCH = 6.0
 
-def project(m, lv, size):
+def project(m, lv, size, job=0):
     # A plain armed character. First swing hits at 160ms.
-    actor = dict(lv=lv, slots=[0,0,0], gear=0, blade=0, armed=True, bosses=[], job=0)
+    actor = dict(lv=lv, slots=[0,0,0], gear=0, blade=0, armed=True, bosses=[], job=job)
     damage = w.stats(actor)['power']
     swings = ceil(m['maxhp'] / (damage * size))
-    duration = .16 + (swings - 1) * SPACING
+    duration = .16 + (swings - 1) * (w.attack_intervals[job]+.12 if job else SPACING)
     xp, coins = w.reward(m, actor, size)
     return duration, xp, coins
 
-def rows():
+def rows(job=0):
     mobs = [m for m in w.mobs if m['k'] not in (4,9,11,12) and m['rat']!='거대쥐']
     elapsed = [0.]*4
     for row in w.table[1:31]:
@@ -29,7 +29,7 @@ def rows():
         targets = [m for m in mobs if m['z']==zone]
         record = [lv,row['nextXP'],row['normalXP'],row['hoursToReach'],w.districts[zone]]
         for size in range(1,5):
-            hits, xp, coins = map(sum,zip(*(project(m,lv,size) for m in targets)))
+            hits, xp, coins = map(sum,zip(*(project(m,lv,size,job if lv>=5 else 0) for m in targets)))
             circuit = max(hits+SEARCH*len(targets),max(w.respawn_delay(m) for m in targets)+hits/len(targets))
             rate = xp*3600/circuit
             cash = coins*3600/circuit
@@ -37,6 +37,13 @@ def rows():
                            round(rate,1), round(cash,1), round(cash/60,2),round(elapsed[size-1],3)])
             elapsed[size-1] += row['nextXP']/rate
         yield record
+
+def schools():
+    for j in range(1,5):
+        for row in rows(j):
+            lv=row[0]
+            tuition=sum(r['fee'] for r in (w.scroll(j,i) for i in range(20,27)) if r['lv']<=lv)
+            yield [w.jobs[j],lv,row[4],row[10],row[7],row[8],tuition,row[16]]
 
 def rewards():
     for m in w.mobs:
@@ -50,6 +57,7 @@ if __name__=='__main__':
     for name,header,data in [
         ('성장',['성','다음 필요XP','표준XP','원본 누적시간(h)','순환 지역']+
          [mode+col for mode in ('혼자 ','2인 각자 ','3인 각자 ','4인 각자 ') for col in ('전투초','탐색포함초','XP/h','냥/h','60냥 비용배수/h','누적시간(h)')],rows()),
+        ('사문모델',['사문','성','지역','솔로 누적시간(h)','XP/h','냥/h','누적 전수비(냥)','동일 직업 2인 누적시간(h)'],schools()),
         ('몬스터',['ID','지역','종류','성','초기HP','리스폰초']+
          [str(n)+'인 개인 '+metric for n in range(1,5) for metric in ['동레벨XP','냥']],rewards())]:
         with (folder/(name+'.csv')).open('w',encoding='utf-8-sig',newline='') as out:

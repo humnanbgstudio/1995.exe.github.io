@@ -12,8 +12,8 @@ function bags(sale=false,page=0){
  })
  menu(sale?'약장수 · 매입':'재료와 전리품',['엽전 '+me.coin+'냥　·　'+(page+1)+' / 3'],[...opts,['다른 쪽 보기',()=>bags(sale,(page+1)%3)]])
 }
-function school(learn=false){
- if(!me.job)return add('3성부터 J로 전직하세요.')
+function oldSchool(learn=false){
+ if(!me.job)return add('5성부터 J로 전직하세요.')
  const teacher=s.npcs[masters[me.job]]
  const opts=me.school.map((r,n)=>{
   const i=n===5?10:n,has=me.arts.includes(i),missing=r.check.find(([v,ok])=>!ok)
@@ -94,11 +94,11 @@ function reed(x,y){
 }
 function journey(){
  const current=jobs[me.job],teacher=masters[me.job]
- const next=me.school.find((r,i)=>r.lv<=20&&!me.arts.includes(i))
+ const next=me.manual.find(r=>!me.arts.includes(r.id))
  const lines=[
   me.lv+'성  '+current+'　'+(me.lv>=99?'수련 '+me.points+'점':'경험 '+me.xp+' / '+me.need),
   me.quest?'연화의 달조각 · 완료':'저문나루 주모에게 달조각 세 개',
-  me.job?'사부 · '+s.npcs[teacher][2]+'　'+(me.changes||me.lv>=10?'확정':'변경 가능 1회'):'3성부터 J로 전직',
+  me.job?'사부 · '+s.npcs[teacher][2]+'　'+(me.changes||me.lv>=10?'확정':'변경 가능 1회'):'5성부터 J로 전직',
   next?'다음 기술 · '+next.lv+'성 '+next.name:'K 기술 전수 조건',
   '3성 갈대여울 · 10성 빈 숯가마',
   '물귀신 '+(me.bosses.includes(9)?'격파':'미완')+'　가마지기 '+(me.bosses.includes(12)?'격파':'미완'),

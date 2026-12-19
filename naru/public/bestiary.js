@@ -173,7 +173,7 @@ const bestiary=(()=>{
    }
   }
  }
- function spirit({k,side,back,clock,bite}){
+ function spirit({k,side,back,clock,bite,step,dead}){
   const water=k===9,spark=k===11,keeper=k===12,stone=k===15
   const [dark,mid,hi,light]=water?['#223041','#295560','#53968c','#a7e4ca']:stone?
    ['#352d40','#605064','#998391','#95ebe4']:['#542330','#a13c29','#e27032','#ffe486']
@@ -191,7 +191,8 @@ const bestiary=(()=>{
   }
   if(water||keeper)c.translate(0,bob-7)
   if(stone){
-   for(const d of signs)oval(7*d,-4,6,4,dark)
+   for(const d of signs)oval(7*d+step*d,-4-Math.max(0,d*step),6,4,dark)
+   c.translate(bite?2:step,dead?5:bite?3:-Math.abs(step))
    for(const [x,y] of [[-6,-27],[1,-31],[6,-26]]){
     shape(hi,x-3,-20,x,y,x+3,y+3,x+2,-18)
     line(x,y+2,x+1,-22,light)
@@ -301,12 +302,23 @@ function drawMob(m,x,y,t,ms,death=null,focused=false){
   line(sx,sy,sx-(u-x)*.13,sy-(v-y)*.13,G);disk(sx,sy,2,1,P)
  }
  const [dx,dy]=[[0,1],[-1,0],[1,0],[0,-1]][m.face]||[0,1]
+ const hop=m.k===0&&t<1?Math.round(4*Math.sin(Math.PI*t)):0
  const push=hit?-3:age>=0&&age<.26?Math.round(5*Math.sin(age*12)):0
  shade(x,y,boss?13:m.k===3?6:9,2)
  c.save()
- c.translate(Math.round(x+push*dx),Math.round(y+push*dy-(hit?2:0)))
+ c.translate(Math.round(x+push*dx),Math.round(y+push*dy-(hit?2:hop)))
  if(m.face===1)c.scale(-1,1)
- if(dead){c.scale(1,[.75,.5,.25][Math.min(2,Math.floor((death-265)/66))])}
+ if(dead){
+  const phase=Math.min(2,Math.floor((death-265)/66))
+  if(m.k===15){
+   for(let i=-3;i<=3;i++)box(i*(5+phase),-3-((i*i+phase)%4),4,4,i%2?'#998391':'#605064')
+  }else if(m.k===17){
+   c.translate(0,6);line(2,-9,19,-1,'#e6ceb0')
+  }else if(m.k===6||m.k===3){
+   c.translate(0,2);line(-8,-5,-(m.k===3?19:11),-1,'#ba856a')
+  }
+  c.scale(1,[.75,.5,.25][phase])
+ }
  if(hit)c.filter='brightness(1.5)'
  bestiary(m,t,ms,age,dead)
  c.restore()

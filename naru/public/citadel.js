@@ -52,6 +52,7 @@ function booth(w,type){
  wood(0,-22,w,22)
  for(let i=4;i<w-8;i+=9){
   if(silk){box(i,-47,8,42,pick(['#c6543d','#e5a953','#597d71','#6c4e82']));box(i,-15,8,2,G)}
+  else if(type==='herb')continue
   else if(fish){
    disk(i,-23,4,11,D);disk(i,-24,3,9,'#809fa0');box(i-2,-28,2,12,'#ded1a4');dot(i,-31,D)
    line(i,-16,i+4,-12,'#bed6c8');line(i,-16,i-4,-12,'#bed6c8')
@@ -65,16 +66,13 @@ function booth(w,type){
   box(i,y,1,32,a[1]);box(i,y+25,1,9+Math.round(2*Math.sin(i*.42)),a[0]);dot(i,y+23,a[2])
   if((i+4)%15===0)box(i,y,1,28,a[2])
  }
- lamp(w-6,-51);bevel(2,-53,32,18,B,G,D);txt(18,-40,fish?'어물':silk?'비단':'과실',P,12,true)
+ stallProps(w,type)
+ lamp(w-6,-51);bevel(2,-53,32,18,B,G,D);txt(18,-40,type==='herb'?'약초':fish?'어물':silk?'비단':'과실',P,12,true)
 }
 function mineral(w,h,ore){
  for(let j=0;j<Math.max(10,w/4);j++){
   const x=9+rand(w-16),y=-rand(h-7),r=7+rand(12)
-  disk(x,y,r,r-2,'#241f31');disk(x,y-3,r-2,r-3,ore?'#595066':'#61584f')
-  disk(x-3,y-r+3,r-5,3,ore?'#897e91':'#928269')
-  if(ore&&j%3===0)for(let a=-5;a<6;a+=4){
-   line(x,y,x+a,y-13,'#58a4b0');line(x+1,y,x+a+1,y-13,'#b2e3cf')
-  }
+  splinter(x,y,r,ore)
  }
 }
 function sitePaint(z,[a,b,d,e,type]){
@@ -109,11 +107,10 @@ function sitePaint(z,[a,b,d,e,type]){
    wood(-4,-69,w+9,7);box(27,-64,1,39,D)
    for(let i=0;i<17;i++)disk(28,-i,28,11,i%6?'#817260':'#51483b')
    disk(28,-18,28,11,'#c6b69b');disk(28,-18,21,8,'#264851');wood(21,-34,13,10)
-  }else if(['fish','fruit','silk'].includes(type))booth(w,type)
+  }else if(['fish','fruit','silk','herb'].includes(type))booth(w,type)
   else if(type==='ore'||type==='cliff')mineral(w,h,type==='ore')
   else if(type==='cart'){
-   wood(8,-39,w-16,32);for(let i of [21,w-24]){disk(i,-9,13,12,D);disk(i,-9,9,8,'#927565');disk(i,-9,4,4,B)}
-   for(let j=0;j<24;j++)disk(rand(w-30)+15,-40-rand(11),6,4,pick(['#625c6f','#847691','#4a484e']))
+   oreCart(w)
   }else if(type==='tent'){
    for(let j=0;j<79;j++){
     const r=19+Math.floor(j*.62)
@@ -134,6 +131,7 @@ function sitePaint(z,[a,b,d,e,type]){
  })
 }
 function castleGate(z){
+ if(z===20)return easternPass()
  const horizontal=z===20||z===21,x=406
  if(horizontal){
   for(let y of [0,343])rampart(336,y+168,140,168)
@@ -179,12 +177,7 @@ function cityGround(z){
  if(z===6)for(const [a,col] of [[79,'#324747'],[75,'#a8a486'],[70,'#446761'],[66,'#b4a487'],[54,'#918477'],[49,'#aba18c']])disk(406,299,a,Math.floor(a*.48),col)
  if(z===6)for(let i=0;i<8;i++)line(406,299,406+Math.round(Math.sin(i*.785)*67),299+Math.round(Math.cos(i*.785)*32),'#736653')
  if(z===31){
-  for(let x=0;x<W;x+=6){
-   const y=289+Math.round(20*Math.sin(x*.015))
-   wood(x,y-19,5,38)
-   for(let n of [-12,12]){box(x,y+n,7,3,D);box(x,y+n,7,1,'#bca88f')}
-  }
-  for(let i of [87,371,644]){wood(i,5,11,80);wood(i+85,5,11,80);wood(i-4,25,104,10);lamp(i+39,35)}
+  mine()
  }else if(z===1){
   for(let j=0;j<6;j++)for(let i=0;i<34;i++){
    let x=434+6*i,y=18+j*11
@@ -195,6 +188,7 @@ function cityGround(z){
    if(Math.abs(y-210)<40)continue
    for(let j=0;j<5;j++){x+=rand(8)-3;y+=rand(5)-2;box(x,y,1,4,'#3b612c');box(x-1,y-1,3,2,pick([P,G,'#f2a8a0','#e0e0bb']))}
   }
+  meadowTrim()
   landmarks(fieldTerrain)
   for(const [x,y] of fieldGrove)streetTree(z,x*28+14,y*27+22,false)
  }else if(z>=20&&z<=23)castleGate(z)
@@ -207,6 +201,11 @@ function cityGround(z){
   if(x>300&&x<493)continue
   if(z===9||z===29)rampart(x,73,90,63)
   else tree(x,73,z===27)
+ }
+ if(z===26){
+  for(let i=0;i<7;i++)prop(z,401+25*i,132,()=>i%2?sack(0,0):crate(0,0))
+  prop(z,467,147,()=>{wood(-27,-9,53,10);disk(0,-18,17,12,D);disk(0,-24,16,5,'#aa572c');box(-12,-27,24,2,P)})
+  for(let x of [78,248,519,672])prop(z,x,239,()=>{crate(0,0);sack(17,-2)})
  }
  for(const site of city.sites[z]||[])sitePaint(z,site)
 }

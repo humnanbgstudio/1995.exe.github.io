@@ -153,7 +153,7 @@ function paint(ms){
  wood(55,y,330,h);panel(60,y+5,320,h-10)
  txt(220,y+25,title,B,16,true);if(itemArt.has(title))icon(title,107,y+20)
  lines.forEach((t,i)=>txt(74,y+46+i*18,t,t.startsWith("부족")?"#912018":B,t.length>24?10:12))
- opts.forEach(([t],i)=>{let v=y+53+lines.length*18+i*23;bevel(76,v-13,284,20,'#764528','#ecc483',B);txt(85,v+1,(i+1)+'. '+t,P);button(76,v-13,284,20,()=>choose(i))})
+ opts.forEach(([t],i)=>{let v=y+53+lines.length*18+i*23;bevel(76,v-13,284,20,'#764528','#ecc483',B);txt(85,v+1,((i+1)%10)+'. '+t,P);button(76,v-13,284,20,()=>choose(i))})
  txt(358,y+24,'×',B,16);button(347,y+6,28,24,()=>dialog=null)
  }
  }else txt(220,180,logs.at(-1)?.[0]||'저문나루에 들어가는 중…',P,12,true)
@@ -173,7 +173,7 @@ function talk(i){
  }
  if(i==null&&me.z===26&&here[0][1]>2){
   const stall=city.sites[26].find(([a,b,d,e,k])=>k!=='pine'&&me.x>=a-1&&me.x<=d+1&&me.y>=b-1&&me.y<=e+1)
-  if(stall){
+  if(stall&&stall[4]!=='herb'){
    const [name,words,z]={fish:['나루 어물전','서문 갈대밭에서 수달이 그물을 찢어 놨어요.',17],fruit:['곶감 좌판','숯가마 가는 길에 감나무가 많지요.',33],silk:['비단전','돌담골 베틀에서 짠 고운 명주랍니다.',27]}[stall[4]]
    return menu(name,[words],[['길 보기 · '+zones[z],()=>guideToZone(z)],['구경하기',()=>{}]])
   }
@@ -181,6 +181,7 @@ function talk(i){
  i??=here[0]?.[0]
  if(!here.some(([n,d])=>i===n&&d<=2))return mission()
  held=''
+ if(i>=6)return menu(s.npcs[i][2],[['구운 조기 · 체력 45','비단 수련복 · 방어 1','곶감 · 마력 10'][i-6],me.coin+'냥 보유'],[[[8,60,6][i-6]+'냥에 구입',()=>send('stall',{i})],['닫기',()=>{}]])
  dialog={title:s.npcs[i][2],lines:[
  me.quest?[performance.now()<rewardUntil?'덕분에 오늘 밤 등불을 밝힐 수 있겠소.':'어서 오시오. 오늘도 들판에 나가시는가?']:
  [me.shard>=3?'오, 달조각을 모두 모아 왔구나!':me.shard?'아직 달조각이 '+(3-me.shard)+'개 모자라는구먼.':'창고쥐굴에서 달조각 세 개를 구해 주겠소?',
@@ -206,6 +207,7 @@ function key(k,shift=false){
  if(k==='KeyQ'){tab=5;return mission()}
  if(k==='F1'||k==='Slash')return helpMenu()
  if(k==='KeyK')tab=4
+ if(!shift&&/^Digit[123]$/.test(k)&&me.bar[6+Number(k[5])]!=null)return barUse(6+Number(k[5]))
  if(!shift&&/^Digit[4-90]$/.test(k)){
   const i=(Number(k[5])||10)-4
   if(me.bar[i]!=null||i>4)return barUse(i)
@@ -298,6 +300,8 @@ function send(a,d={}){
 function update(data){
  const old=me
  me=data.me
+ const curriculum=(data.city||city)?.curriculum
+ me.manual=(me.checks||[]).map((check,i)=>({...curriculum[me.job-1][i],check}))
 
  if(!old){
  goal=null

@@ -56,13 +56,17 @@ form.onsubmit=async e=>{
  form.reset();form.hidden=true
  if(data.look==null)villager.begin()
  else startCharacter(data.look)
- }catch{notice.textContent=solo?'게임을 열 수 없어요. 인터넷 연결과 브라우저 저장 권한을 확인하세요.':'서버에 연결하지 못했습니다. 다시 시도하세요.'}
+ }catch(err){notice.textContent=err.name==='TimeoutError'?'응답 시간이 초과됐습니다. 가입을 시도했다면 먼저 로그인해 보세요.':solo?'게임을 열 수 없어요. 인터넷 연결과 브라우저 저장 권한을 확인하세요.':'서버에 연결하지 못했습니다. 다시 시도하세요.'}
  finally{submitting=false}
 }
 async function accountRequest(data){
  if(solo)return solo.account(data)
- const res=await fetch('account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+ const slow=setTimeout(()=>{if(submitting&&!form.hidden)notice.textContent='서버 응답 대기 중 · 잠시만 기다려 주세요.'},3500)
+ try{
+ const res=await fetch('account',{signal:AbortSignal.timeout(18000),method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+ if(res.status===429)return {error:'요청이 많습니다. 잠시 후 다시 시도하세요.'}
  return await res.json()
+ }finally{clearTimeout(slow)}
 }
 let lookMessage=''
 async function enterGame(){

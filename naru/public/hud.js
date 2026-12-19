@@ -60,7 +60,7 @@ function changes(old){
  if(goods.length)add(goods.join(' · '),'#165044',2)
  if(me.arts.length>old.arts.length){
   const i=me.arts.at(-1)
-  menu(me.school[i===10?5:i].name+' 습득',['단축바에 등록해 바로 사용하세요.'],[['빈칸에 등록',()=>bind(i)],['다음에',()=>{}]])
+  menu(lesson(i).name+' 습득',['단축바에 등록해 바로 사용하세요.'],[['빈칸에 등록',()=>bind(i)],['다음에',()=>{}]])
  }
  if(goal===13&&me.shard>=3)goal=null
  if(me.quest&&goal===0&&me.z===0)goal=null
@@ -72,11 +72,14 @@ function bind(value){
  send('bind',{i,value})
 }
 function assign(value){
- menu('단축바 등록',['1~3번은 기존 기술 전용입니다.'],me.bar.map((v,i)=>[(i+4)%10+'번 · '+barName(v),()=>send('bind',{i,value})]))
+ menu(value==null?'단축바 비우기':'단축바 등록',['숫자로 칸 선택 · 1~3을 비우면 기본기 복원'],Array.from({length:10},(_,n)=>{
+  const i=(n+7)%10,v=me.bar[i]
+  return [((n+1)%10)+'번 · '+(v==null&&n<3?['월광술','꽃바람','비기'][n]:barName(v)),()=>send('bind',{i,value})]
+ }))
 }
-function barName(v){return v==null?'빈칸':v<0?medicine[-1-v]:me.school[v===10?5:v]?.name||'기술'}
+function barName(v){return v==null?'빈칸':v<0?medicine[-1-v]:lesson(v)?.name||'기술'}
 function register(i){
- const list=[...me.arts.filter(i=>i<5||i===10),-1,...me.med.flatMap((n,i)=>n?[-2-i]:[])]
+ const list=[...me.arts.filter(i=>i<5||i===10||i>=20),-1,...me.med.flatMap((n,i)=>n?[-2-i]:[])]
  menu('단축바 '+((i+4)%10)+'번',['배운 기술이나 약을 고르세요.'],list.slice(0,10).map(v=>[barName(v),()=>send('bind',{i,value:v})]))
 }
 function barUse(i){
@@ -90,6 +93,20 @@ function ability(v,x,y){
  if(v<0)return icon(medicine[-1-v],x,y)
  const color=['#e5c37c','#e4a45f','#6addbf','#ff8036','#aae67f'][me.job]
  c.save();c.translate(x,y)
+ if(v>=20){
+  const n=v-20,hue=me.job===3?['#fd793e','#88e1ee','#c2bdff'][n%3]:color
+  if(me.job===4){
+   if(n===2||n===6){for(let i=-7;i<=7;i++)box(i,-6,1,14-Math.floor(Math.abs(i)*.8),'#28695b')}
+   box(-2,-6,4,13,hue);box(-6,-2,13,4,hue)
+  }else if(me.job===3){
+   for(let i=-6;i<=6;i++)box(i,Math.abs(i)-7,1,15-2*Math.abs(i),hue)
+   stick(-3,3,2,-4,P)
+  }else{
+   for(let i=0;i<me.job;i++){stick(-7+i*5,6,3+i*5,-7,hue);stick(-7+i*5,1,-2+i*5,5,P)}
+  }
+  txt(6,4,lesson(v).name[0],P,9,true,true)
+  c.restore();return
+ }
  for(let i=0;i<=v%3;i++)stick(-7+i*4,6,2+i*4,-6,color)
  if(v>=2)stick(-7,-3,5,5,P)
  if(v===1||v===4)oval(1,0,5,5,'#267478',P)
@@ -100,23 +117,23 @@ function hotbar(){
   chip(12,342,135,31,'T 마을 귀환',()=>key('KeyT'));chip(150,342,135,31,'U 부활 부적',()=>key('KeyU'));chip(288,342,139,31,'일행에게 말하기',()=>write('chat'));return
  }
  for(let i=0;i<10;i++){
-  const x=11+i*35,v=me.bar[i-3],n=(i+1)%10
+  const x=11+i*35,v=me.bar[(i+7)%10],n=(i+1)%10
   bevel(x,341,34,34,'#302027','#bb8b59',D)
-  if(i<3)icon(['월식핵','여우매듭','월영옥'][i],x+19,360)
+  if(i<3&&v==null)icon(['월식핵','여우매듭','월영옥'][i],x+19,360)
   else if(v!=null)ability(v,x+19,360)
   else txt(x+18,365,'+','#967967',14,true)
   txt(x+4,353,String(n),G,11)
   const wait=Math.ceil((me.cool[v]||0)-Date.now()/1000)
   if(v>=0&&v!=null&&wait>0)txt(x+20,371,wait+'초',P,10,true,true)
-  if(v!=null&&v>=0&&me.mp<Math.ceil(me.school[v===10?5:v]?.mpPct*.30))txt(x+18,372,'마력','#faa299',10,true,true)
+  else if(v!=null&&v>=0&&me.mp<(lesson(v)?.mp??Math.ceil(lesson(v)?.mpPct*.30)))txt(x+18,372,'마력','#faa299',10,true,true)
   button(x,341,34,34,()=>i>=3&&v==null?register(i-3):key('Digit'+n))
-  if(pointer.x+10>=x&&pointer.x+10<x+34&&pointer.y>325&&pointer.y<360)bubble(Math.max(70,x),331,i<3?['월광술','꽃바람',skills[me.job]][i]:barName(v),G)
+  if(pointer.x+10>=x&&pointer.x+10<x+34&&pointer.y>325&&pointer.y<360)bubble(Math.max(70,x),331,i<3&&v==null?['월광술','꽃바람',skills[me.job]][i]:barName(v),G)
  }
  const loot=s.drops.some(d=>Math.abs(d.x-me.x)+Math.abs(d.y-me.y)<=1)
  const cache=me.z===25&&Math.abs(me.x-25)+Math.abs(me.y-5)<=1
  const npc=locals().find(([,x,y])=>Math.abs(x-me.x)+Math.abs(y-me.y)<=2)
  const enemy=s.mobs.some(m=>Math.abs(m.x-me.x)+Math.abs(m.y-me.y)===1)
- chip(362,342,67,32,loot?'줍기 ,':cache?'상자 F':npc?'대화 F':enemy?'공격 A':!me.job&&me.lv>=3?'전직 J':'지도 M',()=>key(loot?'Comma':cache||npc?'KeyF':enemy?'KeyA':!me.job&&me.lv>=3?'KeyJ':'KeyM'),true)
+ chip(362,342,67,32,loot?'줍기 ,':cache?'상자 F':npc?'대화 F':enemy?'공격 A':!me.job&&me.lv>=5?'전직 J':'지도 M',()=>key(loot?'Comma':cache||npc?'KeyF':enemy?'KeyA':!me.job&&me.lv>=5?'KeyJ':'KeyM'),true)
 }
 function itemDetail(n){
  const item=catalog.get(n),i=itemNames.indexOf(n),k=medicine.indexOf(n)
@@ -135,11 +152,14 @@ function itemDetail(n){
  menu(n,lines,[...actions,['닫기',()=>{}]])
 }
 function detailSkill(i,learn=false){
- const r=me.school[i===10?5:i],has=me.arts.includes(i),dest=teacherHome[masters[me.job]]
- const lines=[r.effect,'마력 '+r.mpPct+'% · 대기 '+r.cooldownSec+'초',...r.check.map(([v,ok])=>(ok?'완료  ':'부족  ')+v)]
+ const r=lesson(i),has=me.arts.includes(i),dest=teacherHome[masters[me.job]]
+ const lines=i>=20?[r.effect+' · '+r.formula,'마력 '+r.mp+' · 대기 '+r.cooldownSec+'초 · 지속 '+r.duration+'초',
+  '거리 '+r.reach+'칸 · 범위 '+r.area+'칸 · '+(me.job===4?'자동 지원':'정면 우선'),
+  ...r.check.map(([v,ok])=>(ok?'완료  ':'부족  ')+v)]:[r.effect,'마력 '+r.mpPct+'% · 대기 '+r.cooldownSec+'초',...r.check.map(([v,ok])=>(ok?'완료  ':'부족  ')+v)]
  const opts=has?[['사용',()=>send('skill',{i})],['단축바 등록',()=>assign(i)]]:[]
  if(!has){
-  if(learn&&r.active)opts.push(['배우기',()=>send('learn',{i})])
+  if(i===21)opts.push(['수련 장소 안내',()=>guideToZone([0,1,2,2,1][me.job])])
+  if(r.active)opts.push(['배우기',()=>send('learn',{i})])
   if(r.item&&me.bag[14]<r.count&&canon(r.item)==='갈대심')opts.push(['갈대심 찾기 · 서문',()=>guideToZone(17)])
   if(r.item&&canon(r.item)==='먹빛숯')opts.push(['먹빛 숯 찾기 · 남문',()=>guideToZone(18)])
   opts.push(['사부에게 돌아가기',()=>guideToZone(dest)])
@@ -156,21 +176,25 @@ function atlas(page=-1){
  ['다음 지역',()=>atlas((page+1)%Math.ceil(order.length/8))]])
 }
 function weaponTitle(p){
- return !p.armed?'맨손':(p.slots[0]?itemNames[p.slots[0]]:'목검')+(p.blade?' +'+p.blade:'')
+ return !p.armed?'맨손':(['','검·방패','쌍검','법장','부채'][p.job]||(p.slots[0]?itemNames[p.slots[0]]:'목검'))+(p.blade?' +'+p.blade:'')
 }
 function objective(){
  if(me.death)return ['혼령 · 일행을 기다리세요','T 귀환  U 부적',0]
  if(!me.quest)return me.shard>=3?['주모 연화에게 전달','저문나루 · F 대화',0]:['달조각 '+me.shard+'/3 · 창고 쥐굴','쥐 사냥 → 옆에서 , 줍기',13]
- if(me.lv<3)return ['3성까지 사냥','들쥐 · 창고 쥐굴',13]
+ if(me.lv<5)return ['5성까지 사냥','들쥐 · 창고 쥐굴',13]
  if(!me.job)return ['사문 선택 · J','마을에서 전직하세요',0]
  const place=teacherHome[masters[me.job]]
- if(me.arts.length===1&&me.bag[14]<2)return [me.school[1].name+' · 갈대심 '+me.bag[14]+'/2','서문 → 갈대여울',17]
- if(me.arts.length<5)return [s.npcs[masters[me.job]][2]+' · '+me.school[me.arts.length].name,zones[place]+' · 사부에게',place]
+ const next=me.manual.find(r=>!me.arts.includes(r.id))
+ if(next?.id===21&&(me.trialKills<2||!me.bag[materials.indexOf(next.item)])){
+  const z=[0,1,2,2,1][me.job]
+  return ['사문 수련 · '+next.trial.split(' ')[0]+' '+me.trialKills+'/2',zones[z]+' · '+next.item+' 1개',z]
+ }
+ if(next)return [next.lv+'성 · '+next.name,zones[place]+' · '+next.teacher,place]
  return ['수련 일지 · Y','보스 기록 보기',6]
 }
 function mission(){
  const [a,b,z]=objective()
- menu('의뢰와 길잡이',[a,b],[[!me.job&&me.lv>=3?'전직 J':'길 안내',()=>!me.job&&me.lv>=3?key('KeyJ'):guideToZone(z)],['지도',()=>atlas()],['수련 일지',journey]])
+ menu('의뢰와 길잡이',[a,b],[[!me.job&&me.lv>=5?'전직 J':'길 안내',()=>!me.job&&me.lv>=5?key('KeyJ'):guideToZone(z)],['지도',()=>atlas()],['수련 일지',journey]])
 }
 function radar(){
  const u=x=>me.z?455+x*6:460+x*11,v=y=>me.z?89+y*4:94+y*5
@@ -232,16 +256,16 @@ function hud(){
   chip(448,414,90,22,'다음 '+(bagPage+1)+'/'+pages,()=>bagPage=(bagPage+1)%pages)
   chip(540,414,88,22,showNames?'이름 끄기':'이름 보기',()=>showNames=!showNames)
  }else if(tab===4){
-  if(!me.job)chip(452,259,170,28,'3성 전직 · J',()=>key('KeyJ'))
-  me.school.forEach((r,i)=>{
-   const id=i===5?10:i,has=me.arts.includes(id)
-   chip(446,245+i*27,184,25,r.name+' · '+(has?'배움':!r.active?'계보':r.check.every(x=>x[1])?'지금 가능':r.lv>me.lv?r.lv+'성 필요':'조건 확인'),()=>detailSkill(id),has)
+  if(!me.job)chip(452,259,170,28,'5성 전직 · J',()=>key('KeyJ'))
+  me.manual.forEach((r,i)=>{
+   const id=r.id,has=me.arts.includes(id)
+   chip(446,243+i*23,184,21,r.name+' · '+(has?'배움':!r.active?'계보':r.check.every(x=>x[1])?'지금 가능':r.lv>me.lv?r.lv+'성 필요':'조건 확인'),()=>detailSkill(id),has)
   })
   if(me.job)chip(446,410,184,25,'사부와 기술 목록',()=>school())
  }else if(tab===0){
   txt(450,259,'공격 '+me.power+(me.blade&&me.armed?' (+'+me.blade*3+')':'')+'  방어 '+me.armor,B)
   me.slots.forEach((v,i)=>{
-   const n=!i?weaponTitle(me):v?itemNames[v]:i===1?(me.gear&1?'토끼털 조끼':'평민복'):'없음',y=269+39*i
+   const n=!i?weaponTitle(me):v?itemNames[v]:i===1?(me.gear&1?'토끼털 조끼':['평민복','중갑','경갑','도포','약포'][me.job]):'없음',y=269+39*i
    if(i?v:me.armed)icon(v?itemNames[v]:'목검',464,y+17)
    chip(482,y,146,31,['무기 X','갑옷 Z','머리 R'][i]+' · '+n,()=>v?itemDetail(itemNames[v]):key(['KeyX','KeyZ','KeyR'][i]))
   })
@@ -265,7 +289,7 @@ function hud(){
   chip(451,334,174,26,'안내 끝내기',()=>{goal=null;routeWalk=null;nextTile=null})
   }
   chip(450,402,85,28,'의뢰 Q',mission)
-  chip(538,402,86,28,me.lv>=3&&!me.job?'전직 J':'사냥 도감',()=>key(me.lv>=3&&!me.job?'KeyJ':'KeyB'))
+  chip(538,402,86,28,me.lv>=5&&!me.job?'전직 J':'사냥 도감',()=>key(me.lv>=5&&!me.job?'KeyJ':'KeyB'))
  }
  ;[['파티',groupMenu],['제작',()=>key('KeyC')],['도움',helpMenu],['설정',settings]].forEach(([t,f],i)=>chip(441+49*i,445,48,30,t,f))
  hotbar()

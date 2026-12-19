@@ -202,11 +202,33 @@ function draw(x,y,f,m={},parts=[]){
  const a=villagePose(id,f,m),dx=delta[f][0],rear=f===3,q=dx&&id===2,near=f===1?1:0
  const [u,v]=a.hip,[n,b]=a.neck,belt=v-5
  const [dress=0,,hair=0,d={},hat=0,job=0]=parts
+ if(m.casting){
+  const [skill,time]=m.casting
+  const lift=Math.sin(time*Math.PI/.48)
+  const raise=(hand,h,reach)=>{
+   hand[0]+=round((dx||Math.sign(hand[0]))*reach*lift)
+   hand[1]-=round(h*lift)
+  }
+  if(job===1){
+   if([1,2,4].includes(skill))raise(a.left,skill===4?14:8,3)
+   if(skill===0||skill===6)raise(a.right,skill===6?10:6,2)
+  }else if(job===2){
+   raise(a.left,skill===4?11:5,skill===1?6:2)
+   raise(a.right,skill===3?8:2,skill===2?6:3)
+  }else if(job===3){
+   raise(a.right,[3,4,12,8,9,11,14][skill],4)
+   raise(a.left,skill>2?10:4,6)
+  }else if(job===4){
+   raise(a.right,[6,4,9,7,14,12,10][skill],skill===4?0:4)
+   raise(a.left,skill>=3?11:3,3)
+  }
+ }
  const heads={...baseHeads}
  const dye=hairPalettes[d.ink],skin=skinPalettes[d.skin]
  if(dye)[heads.h,heads.j,heads.k]=dye
  if(skin)[heads.a,heads.s,heads.f,heads.l]=skin
- const cloth=armors[dress]||dyes[d.cloth]||['#513b30','#a57d53','#d5b683','#f1d69e'],dark=['#34292b','#69503b','#957451','#bd9b68']
+ const uniform=[null,armors[3],['#251c2d','#453049','#774956','#b87054'],['#30203d','#493a69','#725794','#b89dc4'],['#1d3634','#38685d','#79a584','#d0d4ac']][job]
+ const cloth=armors[dress]||uniform||dyes[d.cloth]||['#513b30','#a57d53','#d5b683','#f1d69e'],dark=['#34292b','#69503b','#957451','#bd9b68']
  const trim=edging[d.body]||['#213233','#36514d','#54756c','#96a687']
  const shoe=[ink,'#72412c','#bf8648','#edbd71']
  function leg(i){
@@ -267,7 +289,7 @@ function draw(x,y,f,m={},parts=[]){
  if(woman){
   // Pleats follow the hips. The hem clears both the feet and the floor when crouching.
   const bottom=Math.min(-4,v+9-round((m.take||0)*3))
-  const skirt=dress?cloth:d.body?dyes[3]:dyes[1]
+  const skirt=dress||job?cloth:d.body?dyes[3]:dyes[1]
   for(let y=belt;y<=bottom;y++){
    const f=(y-belt)/Math.max(1,bottom-belt)
    const r=w-1+round(5*f),x=u+round(f*((m.lag||0)-dx*(m.stride||0)))

@@ -170,6 +170,7 @@ function field(ms){
  cam=[left,top]
  if(!maps[me.z]&&me.z>=6)maps[me.z]=district(me.z)
  c.drawImage(maps[me.z],0,0)
+ breeze(me.z,ms)
  button(10,15,420,324,()=>tapField(pointer.x+10,pointer.y+15))
  squareSites()
  exits()
@@ -223,6 +224,9 @@ function field(ms){
    c.restore()
   }})
  }
+ if(me.z===20)for(const x of [310,504])for(const y of [254,344])stack.push({foot:y,paint(){
+  shade(x,y,11,3);traveler.draw(x,y,Math.floor(ms/3400)%2?(x===310?2:1):0,{weapon:1},[3,0,0,{cloth:4},7,1])
+ }})
  stack.push(...neighbors(me.z,ms),...(foreground.get(me.z)||[]))
  for(const entry of stack.sort((a,b)=>a.foot-b.foot)){
  if(entry.paint){entry.paint();continue}
@@ -231,7 +235,7 @@ function field(ms){
    const [u,v]=pos(q)
    return v<entry.foot&&v>entry.foot-(entry.scenery.height>100?80:32)&&Math.abs(u-entry.x-entry.scenery.width/2)<entry.scenery.width*.35
   })
-  c.globalAlpha=overlaps?.22:1;c.drawImage(entry.scenery,entry.x,entry.y);c.globalAlpha=1;continue
+  c.globalAlpha=overlaps?(me.z===20?.63:.22):1;c.drawImage(entry.scenery,entry.x,entry.y);c.globalAlpha=1;continue
  }
  const {p,point}=entry
  let [x,y,t]=point
@@ -244,11 +248,14 @@ function field(ms){
  if(p.k!=null){
  if(sparks.some(e=>e.fallen&&e.x===p.x&&e.y===p.y&&ms-e.at<510))continue
  drawMob(p,x,y,t,ms,null,p===focus)
+ const mark=p.ice>s.now?'빙결':p.taunted>s.now?'도발':p.ticks?'독':p.ember>s.now?'불씨':''
+ if(mark)txt(x,y-mobHeight(p)-9,mark,mark==='빙결'?'#b6eefb':mark==='독'?'#b5eb9a':G,10,true,true)
  continue
  }
  avoid.push([x-left-22,y-top-63,x-left+22,y-top-27])
  if(p.i!=null){
- play.npc(x,y,p.i,ms)
+ if(p.i>=6)traveler.draw(x,y,0,{wave:Math.floor(ms/450+p.i)%6===1?1:0},[0,0,1,{cloth:p.i-6,gender:p.i%2}])
+ else play.npc(x,y,p.i,ms)
  if(p.i!==3||altNames||Math.abs(me.x-p.x)+Math.abs(me.y-p.y)<3){
   const ny=labelY(x,y-49,32)
   if(ny!=null)txt(x,ny,p.name,'#ffe3a6',12,true,true)
@@ -262,6 +269,8 @@ function field(ms){
  const stride=[0,1,2,3,3,2,1,0][Math.min(7,Math.floor(t*8))]*((p.x+p.y)%2?1:-1)
  bloom(x,y,ms,o)
  aura(p,x,y)
+ artEffect(p,x,y)
+ const artAge=s.now-(p.artFx?.[1]??-100)
  const pose=active?'':p.pose,age=s.now-p.posed
  const stage=pose==='take'?(age<.09?1:age<.26?2:3):pose==='bow'?(age<.14?1:age>.86?3:2):pose==='wave'?Math.floor(age*7)%2:0
  const hit=p.flash&&!active?(s.now-p.hit<.1?2:1):0
@@ -276,7 +285,19 @@ function field(ms){
   else{disk(0,-2,11,3,'#7ae2ed');disk(0,-2,8,2,'#40547a')
    c.globalAlpha=.78;c.filter='grayscale(1) sepia(1) hue-rotate(150deg) brightness(1.55)';c.translate(0,-4+Math.round(Math.sin(ms/250)*2))}
   play.player(0,0,p,face,t,dt,false,'',0,ms);c.restore()
- }else play.player(x,y,p,face,t,dt,active,pose,age,ms)
+ }else{
+  c.save()
+  if(p.hidden)c.globalAlpha=.48
+  if(artAge<.48&&p.artFx[4]===me.z){
+   const n=p.artFx[0]-20
+   const blade=p.job===1?![1,2,4].includes(n):p.job===2&&![1,4].includes(n)
+   const beats=blade&&((p.job===2&&n===0)||n===5||n===6&&p.job===2)?2:1
+   play.player(x,y,p,face,1,Math.floor(artAge*beats*915)%440,blade,'cast',artAge,ms)
+  }
+  else play.player(x,y,p,face,t,dt,active,pose,age,ms)
+  c.restore()
+  if(p.poisoned||p.protection)txt(x,y-41,p.poisoned?'독':'보호 '+p.protection,'#adeeba',10,true,true)
+ }
  if(p.spell&&active){
  let [a,b]=[[0,1],[-1,0],[1,0],[0,-1]][face],end=p.reach*27,front=Math.min(end,dt*.83)
  for(let j=Math.max(0,Math.round((dt-145)*.9));j<front;j++){

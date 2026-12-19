@@ -89,8 +89,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  # Real two-client consent, shared XP, separation and exit.
  with server.lock:hero=next(h for h in server.users.values() if h['name']=='나루')
  assert p.evaluate('me.z===2')
- key('t');key('1');key('j');key('4');assert p.evaluate('me.job===4')
+ key('t');key('1')
  key('t');key('3');assert p.evaluate('me.z===0')
+ with server.lock:hero.update(lv=5)
+ key('j');key('4');key('1');assert p.evaluate('me.job===4')
  q.keyboard.press('F2');q.fill('input','솔이');q.keyboard.press('Enter')
  q.wait_for_function("me.name==='솔이'")
  key('g');key('1');p.fill('input','솔이');key('Enter')
@@ -130,7 +132,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  with server.lock:hero['bag'][:4]=[2,0,0,1]
  key('c');key('1');assert p.evaluate('me.gear===1')
  with server.lock:hero.update(lv=5,mp=30)
- key('j');key('2');key('t');key('3')
+ key('j');key('2');key('1');key('t');key('3')
  assert p.evaluate('me.z===3 && me.job===2')
  with server.lock:
   hero.update(x=21,y=8)

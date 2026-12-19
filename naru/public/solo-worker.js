@@ -2,7 +2,7 @@
 const runtime='https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'
 async function boot(){
  importScripts(runtime+'pyodide.js')
- const [py,source,config]=await Promise.all([loadPyodide({indexURL:runtime}),fetch('world.py?v=85').then(r=>r.text()),fetch('balance.json?v=85').then(r=>r.text())])
+ const [py,source,config]=await Promise.all([loadPyodide({indexURL:runtime}),fetch('world.py?v=86').then(r=>r.text()),fetch('balance.json?v=85').then(r=>r.text())])
  py.globals.set('balance_source',config)
  py.runPython(source)
  py.runPython(`
