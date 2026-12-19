@@ -31,11 +31,18 @@ function setupCity(data){
  city=data
  zones.splice(0,zones.length,...data.names)
  walkable=data.walk.map(row=>new Set(row.map(([x,y])=>100*x+y)))
+ foreground.set(1,[])
+ maps[1]=layer(W,H,()=>cityGround(1))
  maps.length=6 // Build and cache each district on first entry.
 }
 function district(z){
  foreground.set(z,[])
- if(z===17)return maps[4]
+ if([6,7,8,9,20,21,22,23,26,27,28,29,30,31,32,33].includes(z))return layer(W,H,()=>cityGround(z))
+ if(z===17)return layer(W,H,()=>{
+  c.drawImage(maps[4],0,0)
+  for(let i=0;i<19;i++)wood(343+i*7,261,7,46)
+  for(let i=0;i<75;i++)reed(317+rand(152),i%2?227+rand(27):322+rand(20))
+ })
  if(z===16||z===15)return layer(W,H,()=>{
    seed=890+z
    c.drawImage(maps[2],0,0)
@@ -84,66 +91,7 @@ function district(z){
    for(let x=0;x<816;x+=72){wood(x,8,14,83);lamp(x+6,59);if(z===13)wood(x+17,44,38,39)}
    return
   }
-  speck(0,0,W,H,37000,['#ffda8d32','#562d232c','#e4be802a'])
-  for(let i=0;i<3;i++)wall(0,14+i*20,W)
-  for(let i=0;i<W;i+=19)if(i<270||i>540)tree(i,80,i%2)
-  const vertical=z===22||z===23
-  if(z<20||!vertical)for(let y=255;y<315;y+=15)for(let x=0;x<W;x+=30)stone(x,y,30,15)
-  if(z<20||vertical)for(let x=364;x<448;x+=28)for(let y=77;y<H;y+=15)stone(x,y,28,15)
-  if(z>=20){
-   for(const x of [38,107,164,645,711,772])streetTree(z,x,124,false)
-   if(!vertical)for(let x of [340,434])for(let y=0;y<H;y+=15)stone(x,y,37,15)
-   for(let h=0;h<4;h++)wall(0,181+h*18,W)
-   for(let x of [344,449]){wood(x,143,19,117);lamp(x+9,186)}
-   // A walkable arch. Keep the road beneath the lintel.
-   box(363,176,86,80,'#31182a55')
-   scenery(z,286,72,245,135,209,()=>{
-    wood(343,140,126,34)
-    roof(308,102,196,63,z===22)
-    bevel(380,152,52,22,D,G,B);txt(406,168,zones[z],G,14,true)
-   })
-   for(let x of [312,496])for(let y of [269,330,413])lamp(x,y)
-   return
-  }
-  streets(z)
-  if(z===6){
-   for(const side of [-1,1]){
-    for(let i=0;i<4;i++){
-     const x=406+side*(126+i*32)
-     stone(x,250,32,6);stone(x,313,32,6)
-    }
-    for(const y of [195,350]){
-     const x=406+side*128
-     wood(x,y,5,35);lamp(x+2,y+5)
-    }
-   }
-   for(let y=197;y<250;y+=10)for(let x=316;x<484;x+=28)stone(x,y,28,10)
-   scenery(z,264,25,293,189,211,()=>{
-   for(let x of [332,465]){wood(x,97,15,103);lamp(x+9,132)}
-   stick(406,101,406,139,D);disk(406,166,31,33,'#554231')
-   for(let y=145;y<192;y++)box(381-Math.floor((y-145)/6),y,51+2*Math.floor((y-145)/6),1,'#a37b3d')
-   for(let y of [149,154,176,189])bevel(374,y,65,4,'#bd9347',G,B)
-   txt(406,171,'종',D,16,true);roof(300,56,212,64,false)})
-   for(let x of [208,574]){wood(x,176,7,61);wood(x+46,176,7,61);wood(x-6,177,65,33);txt(x+26,198,x===208?'게시판':'우물',P,12,true)}
-   disk(574,232,22,12,B);disk(574,229,18,9,'#355968')
-  }else if(z===9){
-   for(let x of [186,521]){wood(x,118,4,140);box(x+4,123,37,65,x<200?'#a03d29':'#236074');txt(x+22,154,x<200?'화령':'비연',P,14,true)}
-   for(let x of [98,695]){stone(x,125,40,28);for(let j=0;j<29;j++)box(x+5+j,115-rand(21),2,26,pick([G,'#bf3719','#ec6925']))}
-  }else{
-   scenery(z,265,40,292,155,175,()=>inn(298,174,208,z===7?'저문 대장간':'향목 약방',z===7))
-   for(let x of [167,625]){
-    if(z===7){wood(x,138,53,44);disk(x+26,158,21,13,D);for(let i=9;i<45;i++)box(x+i,142-rand(23),2,19,pick([G,'#e45b2d','#a72a19']))}
-    else{wood(x,127,6,75);wood(x+57,127,6,75);stick(x,143,x+60,143,B);for(let i=8;i<60;i+=14)icon('약초',x+i,150)}
-   }
-  }
-  for(const x of [72,695]){
-   for(let n=0;n<4;n++){
-    const u=x+n*18,v=356+n%2*8
-    disk(u,v,17,5,'#796b40');disk(u,v-4,14,6,'#435634');disk(u-2,v-8,11,5,'#788544')
-    for(let j=0;j<6;j++)box(u+rand(17)-8,v-rand(8)-5,2,2,pick(['#b6bb6c',P,'#eda365']))
-   }
-  }
-  for(let x of [62,182,627,756]){streetTree(z,x,394,z%2);jar(x+28,400,9)}
+
  })
 }
 function pillars(z){
@@ -161,6 +109,7 @@ function route(from,to){
  return []
 }
 function guideToZone(z){
+ buttons=[]
  if(city.minimum[z]>me.lv){dialog=null;add(zones[z]+' · '+city.minimum[z]+'성부터 입장할 수 있습니다.','#7b2010');return}
  goal=z;tab=5;dialog=null;add(zones[z]+' · 금빛 출구를 따라가세요.')}
 function exits(){
@@ -240,7 +189,7 @@ function squareAction(place){
 }
 function squareSites(){
  if(me.z!==6||me.death)return
- for(const [site,x,y,w,h,i,j] of [['bell',372,137,70,63,14,9],['board',200,171,73,56,8,8],['well',546,210,50,39,20,8]]){
+ for(const [site,x,y,w,h,i,j] of [['bell',336,126,140,111,14,9],['board',84,104,140,82,8,8],['well',560,150,56,69,20,8]]){
   const a=x-cam[0],b=y-cam[1]
   if(a+w<0||a>=420||b+h<0||b>=324)continue
   const u=Math.max(0,a),v=Math.max(0,b)

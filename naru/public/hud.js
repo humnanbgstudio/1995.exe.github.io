@@ -148,12 +148,12 @@ function detailSkill(i,learn=false){
 }
 function locals(){return city.residents[me.z]||[]}
 function atlas(page=-1){
- if(page===-1){held='';routeWalk=null;dialog={chart:true,opts:[]};return}
- const order=[6,13,10,11,12,9,17,0,7,8,14,15,20,21,22,23,1,2,3,4,5,16,18,19,24,25]
+ if(page===-1){held='';routeWalk=null;dialog={chart:true,opts:[]};buttons=[];chart();return}
+ const order=[6,13,10,11,12,9,17,0,7,8,14,15,20,21,22,23,1,2,3,4,5,16,18,19,24,25,26,27,28,29,30,31,32,33]
  const path=route(me.z,goal)
- menu('저문성 지도  '+(page+1)+' / 4',[zones[me.z]+'  '+(path.length?'→ '+path.slice(0,3).map(r=>zones[r[2]]).join(' → '):'현재 위치'), '목적지를 고르면 다음 출구를 표시합니다.'],[
+ menu('저문성 지도  '+(page+1)+' / '+Math.ceil(order.length/8),[zones[me.z]+'  '+(path.length?'→ '+path.slice(0,3).map(r=>zones[r[2]]).join(' → '):'현재 위치'), '목적지를 고르면 다음 출구를 표시합니다.'],[
  ...order.slice(page*8,page*8+8).map(z=>[zones[z]+'  '+city.minimum[z]+'성 '+({6:'게시판',13:'들쥐 · 달조각',10:'주모',11:'철위 사부',12:'약선 사부',9:'화령 · 비연',17:'갈대심',0:'주모 연화'}[z]||''),()=>guideToZone(z)]),
- ['다음 지역',()=>atlas((page+1)%4)]])
+ ['다음 지역',()=>atlas((page+1)%Math.ceil(order.length/8))]])
 }
 function weaponTitle(p){
  return !p.armed?'맨손':(p.slots[0]?itemNames[p.slots[0]]:'목검')+(p.blade?' +'+p.blade:'')
@@ -175,7 +175,13 @@ function mission(){
 function radar(){
  const u=x=>me.z?455+x*6:460+x*11,v=y=>me.z?89+y*4:94+y*5
  bevel(445,81,186,84,'#303937',B,G)
- for(const [x,y] of city.walk[me.z])box(u(x)-(me.z?3:6),v(y)-2,me.z?6:11,me.z?4:5,'#8c8159')
+ const ground=me.z===31?'#716677':[1,2,17,30].includes(me.z)?'#627846':'#968258'
+ for(const [x,y] of city.walk[me.z])box(u(x)-(me.z?3:6),v(y)-2,me.z?6:11,me.z?4:5,ground)
+ for(const [a,b,x,y,k] of city.sites[me.z]||[]){
+  const market=['fruit','silk','fish','tea'].includes(k)
+  bevel(u(a)-2,v(b)-1,6*(x-a+1),4*(y-b+1),market?'#ac5033':'#534339',market?P:'#c0986a',D)
+ }
+ for(const [x,y,z] of city.roads[me.z])if([10,11,12].includes(z))txt(u(x),v(y)-3,['주','검','약'][z-10],P,10,true,true)
  for(const [x,y,z] of city.roads[me.z]){
   disk(u(x),v(y),3,3,z===route(me.z,goal)[0]?.[2]?'#ff6534':G)
   button(u(x)-6,v(y)-6,12,12,()=>walkTo(x,y))
@@ -271,30 +277,100 @@ function helpMenu(){menu('조작 안내',['바닥 클릭 · 걷기 / 적 클릭 
 function settings(){menu('설정',[],[[muted?'소리 켜기':'소리 끄기',()=>key('KeyN')],['화면 시점 F3 · '+cameraNames[cameraMode],cycleCamera],[me.quest?'자동 줍기 · '+(me.autoLoot?'켬':'끔'):'자동 줍기 · 의뢰 후',()=>send('autoLoot')],['아이템 이름',()=>showNames=!showNames],['표정 Shift + 4~8',()=>{}],['로그아웃',logout]])}
 
 // The overview and exported diagram share the actual two-way gate graph.
-const chartPoints=[[202,202],[386,202],[386,244],[386,286],[38,286],[280,286],[202,148],[123,149],[280,150],[202,92],[126,202],[124,99],[280,196],[53,146],[55,65],[331,92],[48,36],[38,244],[202,286],[278,246],[381,149],[42,193],[202,244],[202,36],[120,66],[120,36]]
-function chart(){
- panel(10,18,420,318)
- const current=route(me.z,goal)
- for(let i=0;i<chartPoints.length;i++){
-  const [x,y]=chartPoints[i]
-  for(const edge of city.roads[i]){
-   const [a,b]=chartPoints[edge[2]]
-   if(i<edge[2])line(x,y,a,b,'#89633d')
+// Regional atlas. Stairwells lead into the western warrens below the city.
+const suggestedHunts={1:'1~4',2:'3~5',3:'5~8',4:'3~9',5:'12~19',13:'1~3',14:'4~7',15:'1~2',16:'5~6',17:'8~15',18:'10~16',19:'10~16',24:'3~5',25:'6~9',30:'18~22',31:'22~26',32:'26~30',33:'10~14'}
+const chartPoints=[
+ [294,278],[496,238],[568,201],[584,148],[48,288],[388,400],
+ [294,217],[213,217],[370,280],[294,118],[225,278],[212,176],[425,312],
+ [136,164],[136,112],[366,164],[370,113],[60,218],[241,400],[316,400],
+ [449,216],[136,217],[295,335],[294,73],[67,112],[62,60],
+ [367,216],[218,326],[294,164],[410,163],[395,60],[484,60],[563,77],[172,399]
+]
+function paintCountry(){
+ const state=seed
+ seed=185
+ box(0,0,640,480,'#97a263')
+ for(let i=0;i<320;i++)disk(rand(640),rand(480),12+rand(57),6+rand(18),pick(['#a7ad65','#949c56','#b8b574','#a8a664']))
+ for(let i=0;i<7000;i++)box(rand(640),rand(480),rand(3)+1,1,pick(['#c2b877','#828e4e']))
+ for(let i=0;i<150;i++){
+  let x=rand(640),y=rand(93)+(x<190?46:0)
+  if(i<40){x=rand(640);y=383+rand(65)}
+  const h=9+rand(23)
+  for(let j=0;j<h;j++){
+   box(x-j,y+j,j+1,1,j<4?'#f1dba2':'#988456')
+   box(x+1,y+j,j,1,j<4?'#d9b98a':'#625b43')
+   dot(x-j,y+j,'#554838')
   }
  }
- let prev=me.z
- for(const e of current){
-  const [a,b]=chartPoints[prev],[x,y]=chartPoints[e[2]]
-  line(a,b,x,y,'#b33023');line(a+1,b,x+1,y,'#b33023');prev=e[2]
+ for(let i=0;i<400;i++){
+  const x=rand(620)+10,y=100+rand(288)
+  if(x>135&&x<470||x>457&&x<532&&y>202&&y<286)continue
+  for(let j=0;j<6;j++){box(x-j,y+j*2,1+j*2,2,'#345437');box(x-j,y+j*2,j+1,1,'#648045')}
+ }
+ for(let y=0;y<480;y++){
+  const x=92+Math.round(17*Math.sin(y/43)+11*Math.cos(y/29))
+  box(x-13,y,34,1,'#dcc485');box(x-10,y,28,1,'#488885')
+  box(x-9+rand(18),y,5,1,'#74ada0')
+ }
+ for(let x=0;x<640;x++){
+  const y=362+Math.round(9*Math.sin(x/67))
+  box(x,y-8,1,20,'#dcbd74');box(x,y-6,1,16,'#467779');dot(x,y+rand(10)-4,'#8dc1ac')
+ }
+ bevel(138,118,310,222,'#c3a972',D,D)
+ for(let i=0;i<200;i++)bevel(141+rand(288),124+rand(202),6+rand(10),4+rand(7),pick(['#aa7953','#9a794d','#967955']),'#dab071','#805037')
+ for(const y of [117,335])for(let x=135;x<=448;x+=7)bevel(x,y,7,8,'#726451',P,D)
+ for(const x of [135,446])for(let y=117;y<=335;y+=7)bevel(x,y,7,7,'#726451',P,D)
+ function road(x,y,u,v){
+  for(const [size,col] of [[3,'#93683c'],[2,'#ebc582']])
+   for(let i=0;i<=128;i++)disk(x+(u-x)*i/128,y+(v-y)*i/128,size,size,col)
  }
  chartPoints.forEach(([x,y],z)=>{
-  if(s.party.some(q=>q.id!==me.id&&q.z===z))txt(x+30,y-11,"◆","#8ff4b9",12,true,true)
-  const col=z===me.z?'#863622':z===goal?'#0c6056':z===current[0]?.[2]?'#a45c1b':'#4c301f'
-  bevel(x-31,y-12,63,25,col,G,D)
-  txt(x,y,zones[z],P,11,true);txt(x,y+10,(z===me.z?'여기':city.minimum[z]+'성')+(me.job&&(city.residents[z]||[]).some(([i])=>i===masters[me.job])?' 사부':z===13?' 의뢰':''),G,10,true)
-  button(x-31,y-12,63,25,()=>guideToZone(z))
+  for(const [,,other] of city.roads[z]){
+   if(other<=z)continue
+   const [u,v]=chartPoints[other]
+   if(z===32&&other===33){road(x,y,610,390);road(610,390,172,399)}
+   else if(z===9&&other===23)road(x,y,u,v)
+   else if(z===22&&other===33){road(x,y,295,377);road(295,377,u,v)}
+   else if(z===0&&other===7){road(x,y,250,250);road(250,250,u,v)}
+   else road(x,y,u,v)
+  }
  })
- txt(21,318,'지도 클릭 · 다음 출구 안내',B,12)
- chip(211,304,95,22,'목록·권장 성',()=>atlas(0))
- chip(310,304,108,22,'닫기 Esc',()=>dialog=null)
+ for(let j=0;j<14;j++){
+  bevel(67+j*3,211,3,13,'#965c34',G,B)
+  bevel(288,342+j*3,14,3,'#965c34',G,B)
+ }
+ seed=state
+}
+let country
+function chart(){
+ if(!country)country=layer(640,480,paintCountry)
+ c.drawImage(country,0,0)
+ bevel(4,3,632,31,'#36251b',G,B)
+ const objectiveZone=objective()[2],next=route(me.z,goal)[0]?.[2]
+ txt(16,24,'저문성 일대   ·   '+zones[me.z]+'   /   의뢰  '+zones[objectiveZone],P,13)
+ chip(443,7,94,22,'지역 목록',()=>atlas(0))
+ chip(540,7,90,22,'닫기 M',()=>{dialog=null;buttons=[]})
+ chartPoints.forEach(([x,y],z)=>{
+  const here=me.z===z,seen=here||me.visited?.includes(z)
+  const danger=z in suggestedHunts
+  const ink=here?'#88ffff':z===next||z===goal?G:seen?P:'#d9d0b1'
+  if(danger){
+   disk(x,y-3,11,9,'#70513b');disk(x,y,7,7,D)
+   box(x-9,y,19,7,D);box(x-6,y+4,12,2,'#cf925d')
+  }else{
+   bevel(x-8,y-6,17,13,'#b2522f',G,B);box(x-3,y-2,7,9,D)
+   for(let j=0;j<7;j++){box(x-4-j,y-13+j,9+2*j,1,j===6?B:'#3e3640');dot(x-4-j,y-13+j,P)}
+   box(x-12,y-7,25,1,G)
+  }
+  if(here)txt(x,y-10,'▼',ink,14,true,true)
+  if(z===objectiveZone)txt(x+14,y,'!',G,16,true,true)
+  if(s.party.some(q=>q.id!==me.id&&q.z===z))txt(x-16,y,'◆','#8ff4b9',12,true,true)
+  txt(x,y+18,zones[z],ink,11,true,true)
+  if(danger)txt(x,y+29,suggestedHunts[z]+'성',P,10,true,true)
+  if(seen)box(x-12,y+5,4,4,'#fff09b')
+  button(x-29,y-12,58,34,()=>guideToZone(z))
+ })
+ bevel(4,439,632,38,'#372619',G,B)
+ txt(15,454,'▼ 현재   ◆ 일행   ! 의뢰   ■ 방문   /   동굴 표시는 사냥터 입구',P,12)
+ txt(15,470,'행선지를 누르면 다음 출구를 안내합니다.    사냥터 권장 성 · 입장 조건은 지역 목록',G,11)
 }

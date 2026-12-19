@@ -20,7 +20,7 @@ def kill():
 def xp():
     return [p['earned'] for p in g.users.values()]
 invite('a','b');kill()
-assert xp()==[10,0,0,0,0]
+assert xp()==[4,0,0,0,0]
 act('b','decline');accept('a','b')
 assert not b['leader']
 invite('a','b');accept('a','b')
@@ -30,10 +30,10 @@ invite('a','e');accept('a','e')
 assert not e['leader']
 for q in [b,c,d]:q['credit']=now
 kill()
-assert xp()==[14,4,4,4,0]
+assert xp()==[8,4,4,4,0]
 d['x']=16;c['x']=15
 kill()
-assert xp()==[19,9,9,4,0]
+assert xp()==[12,8,8,4,0]
 act('a','leave')
 assert c['leader']==b['id']
 act('c','leave');act('d','leave')

@@ -171,6 +171,13 @@ function talk(i){
   if(Math.abs(me.x-8)+Math.abs(me.y-8)<=2)return squareAction('board')
   if(Math.abs(me.x-20)+Math.abs(me.y-8)<=2)return squareAction('well')
  }
+ if(i==null&&me.z===26&&here[0][1]>2){
+  const stall=city.sites[26].find(([a,b,d,e,k])=>k!=='pine'&&me.x>=a-1&&me.x<=d+1&&me.y>=b-1&&me.y<=e+1)
+  if(stall){
+   const [name,words,z]={fish:['나루 어물전','서문 갈대밭에서 수달이 그물을 찢어 놨어요.',17],fruit:['곶감 좌판','숯가마 가는 길에 감나무가 많지요.',33],silk:['비단전','돌담골 베틀에서 짠 고운 명주랍니다.',27]}[stall[4]]
+   return menu(name,[words],[['길 보기 · '+zones[z],()=>guideToZone(z)],['구경하기',()=>{}]])
+  }
+ }
  i??=here[0]?.[0]
  if(!here.some(([n,d])=>i===n&&d<=2))return mission()
  held=''
@@ -178,11 +185,11 @@ function talk(i){
  me.quest?[performance.now()<rewardUntil?'덕분에 오늘 밤 등불을 밝힐 수 있겠소.':'어서 오시오. 오늘도 들판에 나가시는가?']:
  [me.shard>=3?'오, 달조각을 모두 모아 왔구나!':me.shard?'아직 달조각이 '+(3-me.shard)+'개 모자라는구먼.':'창고쥐굴에서 달조각 세 개를 구해 주겠소?',
  '세 개를 건네면 30냥을 드리리다.'],
- ['약초 한 뿌리로 체력을 30 회복한다오.'],[weaponTitle(me)+' · '+me.coin+'냥',me.blade>=3?'최고 단계':me.armed?'공격 '+me.power+' → '+(me.power+3)+' · 강화비 20냥':'W로 먼저 무기를 드세요.'],
+ ['약초 한 뿌리로 체력을 30 회복한다오.'],[weaponTitle(me)+' · '+me.coin+'냥',me.blade>=3?'최고 단계':me.armed?'공격 '+me.power+' → '+(me.power+3)+' · 강화비 '+[60,180,540][me.blade]+'냥':'W로 먼저 무기를 드세요.'],
  ['검은 눈앞 한 칸, 월광술은 네 칸까지 닿지.','Shift를 누르고 방향을 돌려 보게.'],
  ['달 밝은 밤에 강 건너 사라진 뱃사공…','그가 남긴 것이 달조각이라 하더군.'],
  ['동쪽 길로 나가면 달빛들판이오.','돌아오려면 서쪽으로 오시오.']][i],
- opts:[...(i===0?[...(!me.quest?[['달조각 세 개 건네기',()=>send('quest')]]:[]),['쉬어 가기',()=>send('rest')]]:i===1?[['약초 사기 · 5냥',()=>send('buy')],['약방',market],['재료 팔기',()=>bags(true)]]:i===2?[['검 강화 · 20냥',()=>send('blade')],['철갑옷 제작 · 20성',()=>menu('철갑옷 · 성공률 100%',['철광석 '+me.bag[9]+'/30　단단한 가죽 '+me.bag[8]+'/15','석탄 '+me.bag[10]+'/10 · 비용 3000냥','엽전 '+me.coin+' → '+(me.coin-3000)+'냥','방어 '+me.armor+' → '+(me.armor+5-({3:1,4:3,5:5}[me.slots[1]]||0))],[['제작',()=>send('forge')]])]]:[]),...(masters[me.job]===i?[['사부 · 기술 배우기',()=>school(true)],['수련약 보충',()=>send('aid')]]:[]),['돌아가기',()=>{}]]}
+ opts:[...(i===0?[...(!me.quest?[['달조각 세 개 건네기',()=>send('quest')]]:[]),['쉬어 가기',()=>send('rest')]]:i===1?[['약초 사기 · 5냥',()=>send('buy')],['약방',market],['재료 팔기',()=>bags(true)]]:i===2?[[me.blade>=3?'최고 단계':'검 강화 · '+[60,180,540][me.blade]+'냥',()=>send('blade')],['철갑옷 제작 · 20성',()=>menu('철갑옷 · 성공률 100%',['철광석 '+me.bag[9]+'/30　단단한 가죽 '+me.bag[8]+'/15','석탄 '+me.bag[10]+'/10 · 비용 3000냥','엽전 '+me.coin+' → '+(me.coin-3000)+'냥','방어 '+me.armor+' → '+(me.armor+5-({3:1,4:3,5:5}[me.slots[1]]||0))],[['제작',()=>send('forge')]])],['철검 구입 · 120냥',()=>send('sword')]]:[]),...(masters[me.job]===i?[['사부 · 기술 배우기',()=>school(true)],['수련약 보충',()=>send('aid')]]:[]),['돌아가기',()=>{}]]}
 }
 function write(type){
  held='';mode=type;input.value='';input.hidden=false
@@ -191,7 +198,7 @@ function write(type){
 }
 function key(k,shift=false){
  if(!me||!input.hidden)return
- if(dialog){if(k==='Escape')dialog=null;else if(k==='Enter'||k.startsWith('Digit'))choose(k==='Enter'?0:(Number(k.slice(5))||10)-1);return}
+ if(dialog){if(k==='Escape'||(k==='KeyM'&&dialog.chart)){dialog=null;buttons=[]}else if(k==='Enter'||k.startsWith('Digit'))choose(k==='Enter'?0:(Number(k.slice(5))||10)-1);return}
  if(me.death&&['KeyT','KeyU'].includes(k))return send(k==='KeyT'?'return':'charm')
  if(me.death&&![...dirs,'Enter','Quote'].includes(k))return
  if(k==='F3')return cycleCamera()
@@ -333,7 +340,7 @@ function update(data){
  while(line){let k=1;c.font='12px neo';while(k<=line.length&&c.measureText(line.slice(0,k)).width<398)k++;add(line.slice(0,k-1),'#263651',3);line=line.slice(k-1)}
  seen=at
  }
- if(old&&me.blade>old.blade)menu('강화 성공',[weaponTitle(old)+' → '+weaponTitle(me),'공격력 '+old.power+' → '+me.power,'20냥 사용 · 잔액 '+me.coin+'냥'],[['장비 확인',()=>{tab=0}]])
+ if(old&&me.blade>old.blade)menu('강화 성공',[weaponTitle(old)+' → '+weaponTitle(me),'공격력 '+old.power+' → '+me.power,(old.coin-me.coin)+'냥 사용 · 잔액 '+me.coin+'냥'],[['장비 확인',()=>{tab=0}]])
  else if(s.notice)add(s.notice,'#7b2010')
 }
 let disconnected=false

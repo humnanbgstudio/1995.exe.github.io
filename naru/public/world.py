@@ -3,6 +3,8 @@ from pathlib import Path
 users={}
 chat=[]
 drops=[]
+# Private drop ownership must survive an ordinary session rotation.
+loot_sessions={}
 directions=[(0,1),(-1,0),(1,0),(0,-1)]
 npcs=[(5,5,'주모 연화'),(11,5,'약장수'),(3,8,'대장장이'),(9,8,'나그네'),(6,10,'악사'),(12,9,'파수꾼')]
 masters=[None,2,5,4,1]
@@ -17,9 +19,9 @@ pond={(x,y) for x in range(6,11) for y in range(9,13) if (x-8)**2+2*(y-10.5)**2<
 stream={(12,y) for y in range(3,18) if y not in (7,8,14)}
 props=[(6,5,'cart'),(8,6,'fence'),(9,6,'fence'),(14,5,'log'),(15,5,'log'),(17,9,'rock'),(5,11,'rock'),(23,14,'cave')]
 blocked=pond|stream|{(x,y) for x,y,_ in props}
-districts='저문나루 달빛들판 달그늘숲 월식굴 깊은물길 가마지기방 종루광장 대장간골목 약초거리 성벽길 저문주막 대장간 약초방 창고쥐굴 지하수로 수련터 북쪽훈련길 갈대여울 숯가마전실 숯가마화로 동문 서문 남문 북문 곡물창고 쥐소굴'.split()
-minimum=[1,1,3,5,3,10,1,1,1,1,1,1,1,1,4,1,5,3,10,10,1,1,1,1,3,6]
-peace={0,6,7,8,9,10,11,12,20,21,22,23}
+districts='저문나루 달빛들판 달그늘숲 월식굴 깊은물길 가마지기방 종루광장 대장간골목 약초거리 성벽길 저문주막 대장간 약초방 창고쥐굴 지하수로 수련터 북쪽훈련길 갈대여울 숯가마전실 숯가마화로 동문 서문 남문 북문 곡물창고 쥐소굴 시장거리 돌담골 성주관저 동쪽성벽 검은바위길 폐은광 산적소굴 숯가마산길'.split()
+minimum=[1,1,3,5,3,10,1,1,1,1,1,1,1,1,4,1,5,3,10,10,1,1,1,1,3,6,1,1,1,1,18,21,25,8]
+peace={0,6,7,8,9,10,11,12,20,21,22,23,26,27,28,29}
 residents={0:[(0,5,5),(3,9,8)],9:[(4,8,9),(5,20,9)],10:[(0,14,8)],11:[(2,14,8)],12:[(1,14,8)]}
 def near_npc(p,i):
     return any(n==i and dist(p,x,y)<=2 for n,x,y in residents.get(p['z'],[]))
@@ -35,23 +37,55 @@ link(0,0,7,7,21,17,1,0,0,-1)
 link(0,14,7,8,7,17,-1,0,0,-1)
 link(0,7,12,22,14,3,0,-1,0,1)
 link(0,4,4,10,14,15,0,1,0,-1)
-east(7,6);east(6,8);north(6,9)
+east(7,6);east(6,26);north(6,28)
+east(26,29);east(29,20);north(28,9)
+link(26,14,17,8,8,3,0,-1,0,1)
+link(0,10,11,27,14,3,0,-1,0,1)
+east(27,8)
+link(28,27,10,15,1,10,-1,0,1,0)
+link(9,27,10,29,14,3,-1,0,0,1)
+north(23,30);east(30,31);east(31,32)
+link(33,14,3,22,14,17,0,1,0,-1)
+link(33,14,17,18,14,3,0,-1,0,1)
+link(33,27,10,32,14,17,-1,0,0,-1)
 link(7,14,6,11,14,15,0,1,0,-1)
 link(8,14,6,12,14,15,0,1,0,-1)
 link(7,7,8,13,1,10,0,1,1,0)
 link(6,20,8,14,14,17,0,1,0,-1)
-east(13,14);east(9,15);east(14,16)
-east(8,20);east(21,7);north(9,23);north(23,16)
+east(13,14);east(14,16)
+east(21,7);north(9,23);north(15,16)
 link(20,27,10,1,0,7,-1,0,1,0)
 link(21,1,10,17,27,10,1,0,-1,0)
 link(17,1,10,4,0,7,1,0,1,0)
-north(18,22);north(19,18)
+north(19,18)
 link(19,14,17,5,0,7,0,-1,1,0)
 link(1,27,8,2,0,7,-1,0,1,0)
 link(2,27,8,3,0,7,-1,0,1,0)
 link(13,14,16,24,14,3,0,-1,0,1)
 link(24,14,17,25,2,10,0,-1,1,0)
+# Inclusive footprints. These same rectangles are sent to the scenery painter.
+sites={
+ 6:[(3,4,7,6,'notice'),(12,5,16,8,'bell'),(20,6,21,7,'well'),(21,12,25,14,'tea'),(5,13,6,14,'pine')],
+ 26:[(3,4,7,7,'fish'),(9,5,12,8,'silk'),(18,4,23,6,'fruit'),(20,11,23,14,'fish'),(6,13,10,15,'fruit'),(25,7,26,8,'pine')],
+ 27:[(2,3,8,7,'house'),(16,4,21,8,'house'),(7,11,13,15,'house'),(21,13,24,15,'garden'),(11,5,12,7,'pine')],
+ 28:[(4,4,11,8,'house'),(17,4,24,8,'house'),(5,11,7,13,'pine'),(20,12,22,14,'garden')],
+ 29:[(2,4,9,6,'wall'),(10,4,12,6,'tower'),(16,4,26,6,'wall'),(6,13,8,15,'pine'),(22,12,25,14,'tower')],
+ 9:[(2,4,10,6,'wall'),(17,4,22,6,'wall'),(23,4,26,6,'tower'),(5,13,7,15,'pine')],
+ 7:[(4,5,6,7,'forge'),(19,11,23,13,'coal'),(9,12,11,14,'pine')],
+ 8:[(4,5,7,7,'dry'),(19,4,24,7,'garden'),(15,11,17,12,'well'),(4,12,6,15,'pine'),(21,12,24,14,'dry')],
+ 30:[(4,4,6,8,'cliff'),(10,10,12,14,'pine'),(16,4,18,6,'cliff'),(20,12,24,14,'cliff')],
+ 31:[(2,4,7,5,'ore'),(8,9,11,13,'ore'),(14,6,17,8,'cart'),(19,13,23,15,'ore'),(22,3,26,5,'ore')],
+ 32:[(4,4,8,7,'tent'),(12,10,13,11,'fire'),(17,5,21,7,'tent'),(20,12,23,15,'palisade')],
+ 33:[(3,4,7,7,'pine'),(10,10,12,13,'cliff'),(16,5,20,8,'kiln'),(22,12,25,15,'pine')]
+}
+residents[26]=[(1,10,9),(3,19,7)]
+residents[28]=[(5,12,9)]
+residents[27]=[(3,9,8)]
+residents[29]=[(5,19,7)]
 def path_ok(z,x,y):
+    if any(a<=x<=b and u<=y<=v for a,u,b,v,_ in sites.get(z,())):return False
+    if z in (20,21):return 1<=x<=27 and 6<=y<=14 and (not 12<=x<=16 or 9<=y<=11)
+    if z==23 and x==14 and y in (3,17):return True
     if z==24:
         if x in (9,10) and y not in (6,7,13):return False
         if x in (18,19) and y not in (8,14,15):return False
@@ -63,7 +97,6 @@ def path_ok(z,x,y):
                 20<=x<=24 and y==7 or 23<=x<=26 and 4<=y<=8 or
                 16<=x<=25 and 13<=y<=14 or 22<=x<=26 and 12<=y<=16)
     if z in (10,11,12):return 8<=x<=20 and 7<=y<=15 and not (y==8 and 10<=x<=17)
-    if z in (20,21):return 1<=x<=27 and 8<=y<=12 and (not 13<=x<=15 or y==10)
     if z in (22,23):return 12<=x<=16 and 3<=y<=17 and (not 9<=y<=11 or x==14)
     if z==13 and ((x in (5,6,7,12,13,21,22) and y in (4,5,12,13)) or (x in (15,16,17) and y in (8,9,15))):return False
     if z==13:
@@ -85,7 +118,8 @@ def clear(z,x,y):
     return not (y<4 or y==12 or (y<6 and (x<4 or x>11)) or (y>8 and (x<3 or x>12)) or (x in (0,14) and y!=7) or (x,y) in [(a,b) for a,b,_ in npcs] or (x in (1,2,3) and y==9) or (x in (10,11) and y==6) or (x==1 and y==6))
 def dist(p,x,y):return abs(p['x']-x)+abs(p['y']-y)
 def save(t,p):
-    store_hero(t,json.dumps({k:p[k] for k in ('name','hp','mp','lv','xp','coin','pot','blade','shard','quest','armed','charge','book','job','bag','gear','owned','slots','design','changes','arts','training','med','bosses','death','grave','potion_at','version','miss','cool','z','x','y','face','bar','autoLoot','cacheFound')}))
+    if p['z'] not in p.setdefault('visited',[]):p['visited'].append(p['z'])
+    store_hero(t,json.dumps({k:p[k] for k in ('name','hp','mp','lv','xp','coin','pot','blade','shard','quest','armed','charge','book','job','bag','gear','owned','slots','design','changes','arts','training','med','bosses','death','grave','potion_at','version','miss','cool','z','x','y','face','bar','autoLoot','cacheFound','visited')}))
 def occupant(z,x,y,skip=None):
     return next((q for q in users.values() if q is not skip and q['z']==z and not dist(q,x,y)),None)
 
@@ -137,6 +171,12 @@ def join(t,look,design=None):
     while any(q['name']==p['name'] for q in users.values()):
         p['name']='나루'+str(random.randrange(100,10000))
     p.update(leader=None,invite=None,earned=0,skill=0,pose='',posed=0,bloom=0,id=secrets.token_hex(4),last=0,atk=0,move=0,hit=0,msg=0,spell=False,regen=time.monotonic())
+    # A legacy position may now fall inside a building or on a new exit.
+    if p.get('z') in sites and 'x' in p and 'y' in p:
+        z,x,y=p['z'],p['x'],p['y']
+        if not clear(z,x,y) or doorway(z,x,y):
+            cells=((u,v) for u in range(1,28) for v in range(3,18) if vacant(z,u,v,p))
+            p['x'],p['y']=min(cells,default=(x,y),key=lambda cell:dist(p,*cell))
     # A v0.70 character can be standing inside a new stack of grain.
     if p.get('z')==13 and not clear(13,p.get('x',0),p.get('y',0)):
         p.update(x=2,y=10)
@@ -149,8 +189,27 @@ def join(t,look,design=None):
         p['z'],p['x'],p['y'],end=p['death']
         p['until']=time.monotonic()+max(0,min(60,end-time.time()))
     if not place(p,p['z'],p['x'],p['y']) and not home(p):return
+    old=loot_sessions.pop(t,None)
+    if old:
+        for drop in drops:
+            if drop['owner']==old:drop['owner']=p['id']
     users[t]=p;save(t,p)
+def disconnect(t,p):
+    if any(e['owner']==p['id'] for e in drops):loot_sessions[t]=p['id']
+    leave(p)
+    save(t,p)
+
+# type, region and home tile. The old 142 spawn IDs stay intact.
+frontier=[
+ (z,x,y,k,lv+j%5)
+ for z,lv,types in [(30,18,[13,14]),(31,22,[15,16]),(32,26,[17,18]),(33,10,[14,13])]
+ for j,(x,y) in enumerate([(3,9),(6,11),(5,15),(8,8),(10,6),(13,5),(15,12),(17,10),(17,15),(21,9),(24,8),(25,16)])
+ for k in [types[j%2]] if not any(a<=x<=b and u<=y<=v for a,u,b,v,_ in sites[z])]
 def spawn(i):
+    if i>=142:
+        z,x,y,k,lv=frontier[i-142]
+        hp=lv*5+[0,9,36,-8,14,2][k-13]
+        return dict(rat='',lv=lv,id=i,z=z,x=x,y=y,sx=x,sy=y,k=k,hp=hp,maxhp=hp,next=0,hit=0,face=1,attack=0,warn=None,pulse=0)
     z=i//14+1
     j=i%14
     x,y=[(5,7),(8,4),(8,11),(12,8),(12,4),(14,13),(17,7),(19,15),(22,5),(24,8),(26,12),(9,15),(5,14),(20,10)][j]
@@ -172,6 +231,7 @@ def spawn(i):
     if z==24:
         x,y=[(4,10),(7,6),(7,14),(12,6),(16,9),(23,10),(24,15),(21,5)][(i-70)%8]
     rat=''
+    if z==17:lv=8+(i-70)%8
     if z==13:rat='새끼들쥐' if (i-70)%8 in (0,1,2) else '들쥐'
     if z in (24,25):
         slot=(i-70)%8
@@ -181,9 +241,10 @@ def spawn(i):
         hp,lv={'들쥐':(11,3),'회색쥐':(32,5),'붉은쥐':(44,7),'거대쥐':(168,9)}[rat]
     return dict(rat=rat,lv=lv,id=i,z=z,x=x,y=y,sx=x,sy=y,k=k,hp=hp,maxhp=hp,next=0,hit=0,face=1,attack=0,warn=None,pulse=0)
 extra=[(z,k,lv) for z,kinds,lv in [(13,[3],2),(14,[3,2],5),(15,[0,3],1),(16,[5,6],6),(17,[7,8],4),(18,[10],10),(19,[10],14),(24,[3],4),(25,[3],6)] for k in (kinds*8)[:8]]
-mobs=[spawn(i) for i in range(70+len(extra))]
+mobs=[spawn(i) for i in range(70+len(extra)+len(frontier))]
 def territory(m,x,y):
     z=m['z']
+    if m['k']>=13:return abs(x-m['sx'])+abs(y-m['sy'])<=6 and all(abs(x-u)+abs(y-v)>2 for u,v,*_ in roads[z])
     if not m.get('rat'):return True
     if z==13 and x<=4:return False
     return (abs(x-m['sx'])+abs(y-m['sy'])<=5 and
@@ -191,7 +252,7 @@ def territory(m,x,y):
 
 def respawn(m):
     fresh=spawn(m['id'])
-    if fresh['rat']:
+    if fresh['rat'] or fresh['k']>=13:
         z,x,y=fresh['z'],fresh['x'],fresh['y']
         cells=[(x+a,y+b) for a in range(-3,4) for b in range(-3,4) if abs(a)+abs(b)<=3]
         random.shuffle(cells)
@@ -267,9 +328,9 @@ def stats(p):
 def collect(p,item):
     if item and item not in p['owned']:p['owned'].append(item)
 
-materials='토끼털 여우실 밤날개 낡은가죽 월식핵 송곳니 질긴가죽 고기 단단한가죽 철광석 석탄 물비늘 숯불 부활부적 갈대심 먹빛숯 쥐꼬리 회색가죽 붉은송곳니 거대쥐가죽'.split()
-prices=[2,5,6,3,80,4,7,5,10,25,14,8,10,0,6,10,2,5,6,15]
-# Independent basis-point rolls. Always give the original quest fragment and 5 coins.
+materials='토끼털 여우실 밤날개 낡은가죽 월식핵 송곳니 질긴가죽 고기 단단한가죽 철광석 석탄 물비늘 숯불 부활부적 갈대심 먹빛숯 쥐꼬리 회색가죽 붉은송곳니 거대쥐가죽 흑요석 은광석 산채패 숯솔방울'.split()
+prices=[2,5,6,3,80,4,7,5,10,25,14,8,10,0,6,10,2,5,6,15,11,15,19,7]
+# Independent basis-point rolls. Quest fragments and coins are handled at settlement.
 loot=[
  [('토끼털',6000),('약초',1200),('수련복',150)],
  [('여우실',6500),('약초',800),('나뭇가지',200)],
@@ -341,6 +402,8 @@ def damage(t,p,amount,now):
         p.update(death=[p['z'],p['x'],p['y'],time.time()+60],until=now+60,poison=0)
         save(t,p)
 
+for n in ['흑요석','흑요석','은광석','은광석','산채패','산채패']:
+    loot.append([(n,4400),('약초',1500)])
 def winnings(k):
     return [name for name,bp in loot[k] if random.randrange(10000)<bp]
 def grant(p,goods):
@@ -409,8 +472,45 @@ def rat_turn(m,now,token):
         x,y=m['x']+dx,m['y']+dy
         if free(m,x,y):m.update(x=x,y=y,face=directions.index((dx,dy)))
 
+def frontier_turn(m,now,t):
+    k=m['k']
+    m['next']=now+1.05
+    home=m['sx'],m['sy']
+    if t is None:
+        if dist(m,*home):approach(m,home)
+        return
+    q=users[t]
+    dx,dy=q['x']-m['x'],q['y']-m['y']
+    n=abs(dx)+abs(dy)
+    awake=m.get('angry',0)>now
+    if k==13 and n<=3 and not awake:
+        # Timid deer run away when startled.
+        for f,(a,b) in enumerate(directions):
+            x,y=m['x']+a,m['y']+b
+            if abs(dx-a)+abs(dy-b)>n and free(m,x,y):
+                m.update(x=x,y=y,face=f)
+                break
+        return
+    if not awake and (k in (13,15) or n>4):
+        if dist(m,*home)>1:approach(m,home)
+        return
+    if k in (16,18) and 2<=n<=4 and not dx*dy:
+        a,b=dx//n,dy//n
+        if all(clear(m['z'],m['x']+a*i,m['y']+b*i) for i in range(1,n)):
+            m.update(face=directions.index((a,b)),attack=now,shot=[q['x'],q['y']],next=now+2.3)
+            damage(t,q,6+m['lv']//4,now)
+            return
+    if n==1:
+        m.update(face=directions.index((dx,dy)),attack=now,shot=None,next=now+1.7)
+        damage(t,q,5+m['lv']//3,now)
+    else:approach(m,(q['x'],q['y']))
+
 def tick(now):
     drops[:]=[b for b in drops if b['until']>now]
+    if loot_sessions:
+        owners={e['owner'] for e in drops}
+        for token,owner in list(loot_sessions.items()):
+            if owner not in owners:del loot_sessions[token]
     for t,p in list(users.items()):
         if p['grave'] and p['grave'][4]<=time.time():p['grave']=None;save(t,p)
         if p.get('casting') and now>=p['casting'][1]:
@@ -422,7 +522,7 @@ def tick(now):
             damage(t,p,4,now);p['venom']=now+2
         if p['pose'] and now-p['posed']>=(.42 if p['pose']=='take' else 1):p['pose']=''
         if p['invite'] and p['invite']['until']<=now:p['invite']=None
-        if now-p['last']>12:leave(p);save(t,p);del users[t]
+        if now-p['last']>12:disconnect(t,p);del users[t]
         elif now-p['regen']>2:
             p['regen']=now;p['mp']=min(30,p['mp']+2)
     for m in mobs:
@@ -446,6 +546,9 @@ def tick(now):
         k=m['k']
         if m.get('taunted',0)>now:
             t=next((u for u,q in users.items() if q['id']==m['taunt'] and not q['death'] and q['z']==m['z']),t)
+        if k>=13:
+            frontier_turn(m,now,t)
+            continue
         if m.get('rat'):
             rat_turn(m,now,t)
             continue
@@ -523,6 +626,7 @@ def tick(now):
                 if dist(p,x,y)<n and free(m,x,y):
                     m.update(x=x,y=y,face=directions.index((dx,dy)));break
 def respawn_delay(m):
+    if m['k']>=13:return 52
     if m.get('rat')=='거대쥐':return 300
     if m['k'] in (4,9,12):return 600
     if m['k']==11:return 75  # Furnace encounter objective
@@ -538,6 +642,11 @@ def strike(p,m,dmg,now):
         m['hp']=m['maxhp']=round(m['hp']*[1,1,1.75,2.45,3.1][count])
     if m['k']==12 and any(o['hp'] and o['k']==11 for o in mobs):dmg=max(1,dmg//8)
     m.update(hp=max(0,m['hp']-dmg),hit=now,dmg=dmg)
+    if m['k']>=13:
+        m['angry']=now+8
+        if m['k']==17:
+            for o in mobs:
+                if o['hp'] and o['z']==m['z'] and dist(o,m['x'],m['y'])<=4:o['angry']=now+6
     if m['k']==0 and m['hp']:m['next']=now+.22
     if m['k']==3:
         for o in mobs:
@@ -550,6 +659,7 @@ def strike(p,m,dmg,now):
               (not q['death'] or m['k'] in (4,9,12)) and now-q.get('credit',-100)<=20 and dist(q,m['x'],m['y'])<=10]
     for token,q in eligible:
         k=m['k'];goods=winnings(k)
+        if m['z']==33:goods=['숯솔방울' if item=='흑요석' else item for item in goods]
         rat=m.get('rat')
         if rat=='거대쥐':
             goods.append('거대쥐가죽')
@@ -575,10 +685,17 @@ def strike(p,m,dmg,now):
 def reward(m,p,count):
     lv=min(99,p['lv']);diff=m['lv']-lv
     scale=5 if diff<=-9 else 40 if diff<=-5 else 75 if diff<=-3 else 100 if diff<=2 else 110 if diff<=5 else 70
-    mult=20 if m['k'] in (4,9,12) else 4 if m['k'] in (3,8,11) else 1
-    factor=[0,100,135,165,190][count]*mult
-    return (table[lv]['normalXP']*scale*factor//(10000*count),
-            (5 if lv<3 else 5+2*lv)*factor//(100*count))
+    # Ordinary encounters are priced in 20-second training units.
+    boss=m['k'] in (4,9,12)
+    pace=max(7.5 if m.get('rat') else 6.5,6.16+1.12*((m['maxhp']-1)//(lv+5)))
+    if boss:pace=400
+    # Parties spend fewer swings per kill. Apply a personal bonus after this saving.
+    group=max(7.5 if m.get('rat') else 6.5,6.16+1.12*((m['maxhp']-1)//((lv+5)*count)))
+    seconds=pace if count==1 or boss else group
+    xp=table[lv]['normalXP']*scale*seconds/2000
+    xp*= [0,1,1.15,1.20,1.25][count]
+    coins=(2+min(lv,m['lv'])//3)*(12 if boss else 1)
+    return max(1,round(xp)),max(1,round(coins*[0,1,.85,.74,.68][count]))
 
 jobs=['떠돌이','철위','비연','화령','약선']
 recipes=[('토끼털 조끼',[2,0,0,1,0]),('여우 매듭',[0,2,1,0,0]),('월영옥',[0,0,2,0,1])]
@@ -704,6 +821,16 @@ def act(t,d,now):
         if a=='charm' and p['bag'][13]:
             p['bag'][13]-=1;revive(t,p,now,'charm');return '부활부적 사용'
         if a not in ('chat','sync','join','step','turn','leave',''):return '혼령 · T 귀환 / U 부적 / 일행 부활 대기'
+    if a=='sword':
+        if not near_npc(p,2):return '대장장이를 찾아가세요.'
+        if 2 in p['owned']:return '이미 철검을 가지고 있습니다.'
+        if p['coin']<120:return '철검은 120냥입니다.'
+        collect(p,2)
+        p['coin']-=120
+        p['slots'][0]=2
+        p['armed']=True
+        save(t,p)
+        return '철검 구입과 착용 · 120냥 사용'
     if a=='herb':
         pair=next(((u,q) for u,q in users.items() if q is not p and q['id']==d.get('id') and allied(p,q)),None)
         if not pair:return '같은 일행을 선택하세요.'
@@ -712,6 +839,7 @@ def act(t,d,now):
         if p['pot']<1:return '약초가 없습니다.'
         p['pot']-=1
         q['pot']+=1
+        if q['hp']*4<=55+q['lv']*5:p['credit']=now
         q['gift']=[now,p['name']]
         save(t,p);save(u,q)
         return q['name']+'에게 약초 한 개 전달'
@@ -875,7 +1003,7 @@ def act(t,d,now):
             p['quest']=True;p['coin']+=30;p['shard']-=3
         if a=='rest':p.update(hp=55+5*p['lv'],mp=30)
         if a=='blade':
-            cost=20
+            cost=(60,180,540,0)[min(3,p["blade"])]
             if p['coin']<cost:return '엽전이 부족합니다.'
             if a=='blade' and p['blade']>=3:return '가장 좋은 검입니다.'
             if not p['armed']:return 'W로 무기를 들고 강화하세요.'
@@ -902,6 +1030,6 @@ def play(t,d,look,design=None):
                   mobs=[dict(m,flash=now-m['hit']<.23) for m in mobs if p['z']==m['z'] and m['hp']],drops=[e for e in drops if e['z']==p['z'] and e['owner']==p['id']],notice=notice)
         if d.get('a')=='join':
             data['city']=dict(roads=roads,names=districts,residents=residents,minimum=minimum,
-                walk=[[[x,y] for x in range(28) for y in range(18) if clear(z,x,y)] for z in range(len(roads))])
+                sites=sites,walk=[[[x,y] for x in range(28) for y in range(18) if clear(z,x,y)] for z in range(len(roads))])
     else:data=dict(notice=notice or '다시 입장해 주세요')
     return data

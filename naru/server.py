@@ -49,8 +49,7 @@ def revoke(token):
         if owner==token or end<=time.monotonic():sessions.pop(key,None)
     if token in users:
         p=users.pop(token)
-        leave(p)
-        save(token,p)
+        world.disconnect(token,p)
 
 def authenticate(d,c,ip):
     # Serialized separately so password hashing never blocks the simulation lock.

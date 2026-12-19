@@ -83,6 +83,7 @@ function tween(p,ms){
 }
 function creature(m,x,y,t,ms){
  let f=m.face,d=f===1?-1:1,side=f===1||f===2,back=f===3
+ if(m.k>=13)return frontierBeast(m,x,y,t,ms)
  if(m.k>=7)return wild(m,x,y,t,ms)
  if([0,3,5,6].includes(m.k))return play.animal(m,x,y,t,ms)
  const hit=ms-(moving.get(m.id)?.hurt??-999)-160,pounce=Math.max(0,1-(s.now-m.attack)/.28)
@@ -163,7 +164,7 @@ function tone(hz,end,length,vol=.035,delay=0,wave='triangle'){
 }
 function track(data,old){
  const ms=performance.now()
- if(!maps[1]&&data.grove)meadow(data.grove,data.terrain)
+ if(data.terrain){fieldGrove=data.grove;fieldTerrain=data.terrain;meadow(data.grove,data.terrain)}
  if(old?.z!==me.z){
  focusId=null
  routeWalk=null;nextTile=null;
@@ -261,6 +262,26 @@ function field(ms){
   const point=tween(p,ms)
   return {p,point,foot:point[1]}
  })
+ function labelY(x,y,width){
+  for(let dy=0;dy<110;dy+=14){
+   const v=y-dy
+   if(v<top+26)break
+   if(names.some(([u,b,w])=>Math.abs(u-x)<width+w&&Math.abs(v-b)<14))continue
+   if(stack.some(o=>o.point&&o.p.k==null&&!o.p.tree&&Math.abs(x-o.point[0])<width+11&&v>o.foot-47&&v<o.foot+7))continue
+   names.push([x,v,width])
+   return v
+  }
+  return null
+ }
+ for(const e of sparks)if(e.fallen&&ms-e.at<510){
+  const [x,y]=pos(e),dt=ms-e.at
+  stack.push({foot:y,paint(){
+   c.save();c.globalAlpha=Math.min(1,(510-dt)/125)
+   if([0,3,5,6].includes(e.fallen.k))play.animal(e.fallen,x,y,1,ms,dt)
+   else creature(e.fallen,x,y,1,ms)
+   c.restore()
+  }})
+ }
  stack.push(...neighbors(me.z,ms),...(foreground.get(me.z)||[]))
  for(const entry of stack.sort((a,b)=>a.foot-b.foot)){
  if(entry.paint){entry.paint();continue}
@@ -287,7 +308,10 @@ function field(ms){
  avoid.push([x-left-22,y-top-63,x-left+22,y-top-27])
  if(p.i!=null){
  play.npc(x,y,p.i,ms)
- if(p.i!==3||altNames||Math.abs(me.x-p.x)+Math.abs(me.y-p.y)<3)txt(x,y-45,p.name,'#ffe3a6',12,true,true)
+ if(p.i!==3||altNames||Math.abs(me.x-p.x)+Math.abs(me.y-p.y)<3){
+  const ny=labelY(x,y-49,32)
+  if(ny!=null)txt(x,ny,p.name,'#ffe3a6',12,true,true)
+ }
  button(x-left-5,y-top-30,31,59,()=>walkTo(p.x,p.y,()=>talk(p.i),2));continue
  }
  if(p.id!==me.id&&!me.death&&!p.death&&!s.party.some(q=>q.id===p.id)&&!solo)
@@ -321,11 +345,12 @@ function field(ms){
  if(pose==='take'){
   y+=stage===2?12:6
  }
- let ny=y-50
- while(names.some(([u,v])=>Math.abs(x-u)<46&&Math.abs(ny-v)<13))ny-=13
- names.push([x,ny]);avoid.push([x-left-25,ny-top-12,x-left+25,ny-top])
+ const ny=labelY(x,y-50,Math.max(24,p.name.length*6+6))
+ if(ny!=null){
+ avoid.push([x-left-25,ny-top-12,x-left+25,ny-top])
  txt(x,ny,(p.death?'혼령 ':p.casting?'숨잇기 ':p.shielded?'방어 ':'')+p.name,p.id===me.id?'#d6ffae':s.party.some(q=>q.id===p.id)?'#87e6ff':'#ffffff',12,true,true)
- if(o?.level&&ms-o.level<850){
+ }
+ if(ny!=null&&o?.level&&ms-o.level<850){
   const age=ms-o.level
   for(let i=-2;i<=2;i++)box(x+i*6,y-(age*.09+16*i+40)%68,1,9,i%2?G:P)
   txt(x,ny-14,'경지 상승',G,12,true,true)
@@ -336,16 +361,15 @@ function field(ms){
  if(focus){
   const [x,y]=tween(focus,ms)
   const behind=s.players.some(q=>q.x===focus.x&&q.y===focus.y+1)
-  if(behind){c.globalAlpha=.85;drawMob(focus,x,y,1,ms);c.globalAlpha=1}
+  if(behind){
+   // Side ticks locate a target hidden behind the player's shoulders.
+   for(const sign of [-1,1]){box(x+sign*16-1,y-9,3,7,G);box(x+sign*14-1,y-9,3,2,G)}
+  }
   let v=Math.max(top+18,y-(focus.rat==='거대쥐'?47:32))
-  while(names.some(([a,b])=>Math.abs(a-x)<52&&Math.abs(b-v)<16))v-=16
+  while(names.some(([a,b])=>Math.abs(a-x)<65&&Math.abs(b-v)<16))v-=16
+  if(v<top+16)v=Math.min(top+305,y+23)
   box(x-14,v,29,5,D);box(x-13,v+1,Math.ceil(27*focus.hp/focus.maxhp),3,'#fb7350')
   txt(x,v-2,focus.rat||beasts[focus.k]||'적',P,11,true,true)
- }
- for(const e of sparks)if(e.fallen&&ms-e.at<510){
- const [x,y]=pos(e),dt=ms-e.at
- c.save();c.globalAlpha=Math.min(1,(510-dt)/125)
- if([0,3,5,6].includes(e.fallen.k))play.animal(e.fallen,x,y,1,ms,dt);else creature(e.fallen,x,y,1,ms);c.restore()
  }
  for(let j=sparks.length-1;j>=0;j--){
  let e=sparks[j],[x,y]=pos(e)

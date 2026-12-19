@@ -68,10 +68,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  for i in [2,4]:
   with server.lock:server.mobs[i].update(x=2,y=7,next=server.time.monotonic()+20)
   key('1');key('Shift+,')
- assert p.evaluate('me.shard===3&&me.lv===2')
+ assert p.evaluate('me.shard===3&&me.lv===1&&me.xp===12')
  key('t');key('1');key('ArrowLeft');key('ArrowLeft');key('f')
  assert p.evaluate('dialog.title')=='주모 연화'
- key('1');assert p.evaluate('me.quest && me.coin>=60')
+ key('1');assert p.evaluate('me.quest && me.coin>=51')
  p.reload();login(p,"tester0");p.wait_for_function('!!me')
  assert p.evaluate("me.name==='나루'&&me.quest")
  with server.lock:
@@ -114,18 +114,18 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  before=p.evaluate('me.earned')
  target(0)
  q.wait_for_function('me.xp===0')
- assert p.evaluate('me.earned')==before+12
+ assert p.evaluate('me.earned')==before+4
  p.locator('canvas').screenshot(path='party.png')
  with server.lock:friend.update(x=21)
  target(2)
- assert q.evaluate('me.xp')==0 and p.evaluate('me.earned')==before+24
+ assert q.evaluate('me.xp')==0 and p.evaluate('me.earned')==before+8
  with server.lock:friend.update(x=3,z=2)
  target(4)
  assert q.evaluate('me.xp')==0
  key('Shift+g');q.wait_for_function('!me.leader')
  with server.lock:friend.update(x=3,z=1)
  target(8)
- assert q.evaluate('me.xp')==0 and p.evaluate('me.earned')==before+48
+ assert q.evaluate('me.xp')==0 and p.evaluate('me.earned')==before+16
  key('t');key('1')
  with server.lock:hero['bag'][:4]=[2,0,0,1]
  key('c');key('1');assert p.evaluate('me.gear===1')

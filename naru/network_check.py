@@ -5,19 +5,32 @@ from playwright.sync_api import sync_playwright
 with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  os.environ['YEOUL_DB']=str(Path(tmp)/'test.db')
  import server
- srv=server.ThreadingHTTPServer(('127.0.0.1',0),server.Handler)
+ import time
+ stamp=time.monotonic()
+ trace=[]
+ def trace_event(stage):
+  trace.append((stage,round(time.monotonic()-stamp,3)))
+ class Handler(server.Handler):
+  def do_POST(self):
+   if self.path!='/account':return super().do_POST()
+   trace_event('received')
+   try:super().do_POST()
+   finally:trace_event('replied')
+ srv=server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
  threading.Thread(target=srv.serve_forever,daemon=True).start()
  b=w.chromium.launch(channel='chrome',args=['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
  errors=[]
  import secrets
  password=secrets.token_urlsafe(16)
  def login(p,name,signup=False):
-  p.wait_for_function('!!backdrop')
+  trace_event('open')
+  p.wait_for_function('!!backdrop && titleOpen')
   if signup:
    p.keyboard.press('ArrowDown');p.keyboard.press('ArrowDown')
   p.keyboard.press('Enter')
   p.fill('[name=login]',name);p.fill('[name=password]',password)
   p.check('[name=remember]')
+  trace_event('submit')
   p.click('#account [type=submit]')
   if signup:
    p.wait_for_function('choosingLook && !me')
@@ -25,9 +38,16 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
    p.fill("#nickname",name)
    assert p.evaluate('villager.selected===1')
    p.keyboard.press('Enter')
-  p.wait_for_function('!!me',polling=100)
+  try:
+   p.wait_for_function('me && city',polling=50,timeout=30000)
+   trace_event('joined')
+   print('login timing',trace[-5:])
+  except Exception:
+   print('join diagnostic',name,p.evaluate('[titleOpen,choosingLook,submitting,notice.textContent,!!me,busy,disconnected]'),errors)
+   raise
  def client(name):
   p=b.new_page()
+  p.on('response',lambda r:errors.append(r.status) if r.status>=400 else None)
   p.on('pageerror',lambda e:errors.append(str(e)))
   p.set_default_timeout(9000)
   p.goto('http://127.0.0.1:%d/'%srv.server_port)
@@ -43,7 +63,6 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  key(p,'g','1');p.fill('main>input:first-of-type','maru');key(p,'Enter')
  key(q,'g','1')
  p.wait_for_function('s.party.length===2')
- import time
  from public import world as world
  with server.lock:
   a,buddy=server.users.values()
@@ -67,13 +86,13 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  p.wait_for_function('s.mobs.find(m=>m.id===3).hp===14')
  p.wait_for_function("s.players.some(v=>v.name==='maru'&&v.aim===3&&v.atk>0&&v.face===3)")
  key(p,'1')
- q.wait_for_function('me.earned===6')
- assert p.evaluate('me.earned===6&&s.drops.length===1')
+ q.wait_for_function('me.earned===5')
+ assert p.evaluate('me.earned===5&&s.drops.length===1')
  key(p,',',',')
- assert p.evaluate('me.coin===18 && me.shard===1 && me.owned[0]===8 && me.bag[5]===1')
- assert q.evaluate('me.coin===18 && !s.drops.length' if mixed else 'me.coin===15 && s.drops.length===1')
+ assert p.evaluate('me.coin===17 && me.shard===1 && me.owned[0]===8 && me.bag[5]===1')
+ assert q.evaluate('me.coin===17 && !s.drops.length' if mixed else 'me.coin===15 && s.drops.length===1')
  key(q,',',',')
- assert q.evaluate('me.coin===18&&me.owned[0]===8&&me.bag[5]===1&&me.shard==='+str(int(not mixed)))
+ assert q.evaluate('me.coin===17&&me.owned[0]===8&&me.bag[5]===1&&me.shard==='+str(int(not mixed)))
  key(p,'x')
  q.wait_for_function("s.players.some(v=>v.name==='naru'&&v.slots[0]===8)")
  # Test fixtures are confined to a temporary server. Clients still send actual actions.
@@ -81,15 +100,19 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
   a.update(hp=12)
   buddy.update(job=4,lv=60,arts=list(range(11)),credit=0)
  q.wait_for_function("s.party.some(v=>v.name==='naru'&&v.hp===12)")
- key(q,'Escape','3')
+ # The learned-skill dialog consumes number keys until its close is acknowledged.
+ q.wait_for_function("dialog?.title==='숨잇기 습득'")
+ key(q,'Escape')
+ q.wait_for_function('!dialog && !busy && queue.length===0')
+ key(q,'3')
  p.wait_for_function('me.hp===40')
  def solo_strike():
   with server.lock:dog.update(x=2,y=7,hp=1,next=time.monotonic()+300)
   p.wait_for_timeout(450);key(p,'1')
   assert not dog['hp']
  solo_strike()
- assert a['earned']==12 and buddy['earned']>6
- print('PASS shared target 28 -> 14 -> 0, XP 6 each, heal only',buddy['earned']-6)
+ assert a['earned']==10 and buddy['earned']>5
+ print('PASS shared target 28 -> 14 -> 0, XP 5 each, heal only',buddy['earned']-5)
  amount=buddy['earned']
  with server.lock:buddy.update(z=2)
  solo_strike()
@@ -135,7 +158,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
   buddy.update(z=13,x=7,y=7)
   world.damage(list(server.users)[1],buddy,999,time.monotonic())
  q.wait_for_function("!!me.death&&me.z===13")
- def state(page):return page.evaluate("[me.z,me.x,me.y,me.coin,me.shard,!!me.death]")
+ def state(page):
+  page.wait_for_function('me && !busy && queue.length===0',polling=25)
+  return page.evaluate("[me.z,me.x,me.y,me.coin,me.shard,!!me.death,me.autoLoot,me.xp,me.slots,me.quest]")
  saved=list(map(state,(p,q)))
  for page,name in [(q,'maru'),(p,'naru')]:
   with page.expect_navigation(wait_until='load'):

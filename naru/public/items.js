@@ -84,3 +84,11 @@ function pack(p){
  ;['토끼털조끼','여우매듭','월영옥'].forEach((n,i)=>put(n,p.gear>>i&1))
  return counts
 }
+;['흑요석','은광석','산채패','숯솔방울'].forEach((n,i)=>registerItem(n,['검은바위길','폐은광','산적소굴','숯가마산길'][i],'약초방에서 매입',()=>{
+ if(i<2)for(const j of [-4,3,0]){
+  oval(j,j,5,4,i?'#737386':'#352936',i?'#dce6eb':'#6c5477')
+  line(j-2,j-2,j+1,j-3,i?'#ffffff':'#b896c3')
+ }
+ if(i===2){bevel(-5,-7,11,15,'#943728',G,D);line(-3,4,0,-3,P);line(0,-3,3,4,P)}
+ if(i===3)for(let j=-2;j<=2;j++)for(let x=-1;x<=1;x++)oval(3*x,j*3,2,2,'#402320','#986239')
+}))

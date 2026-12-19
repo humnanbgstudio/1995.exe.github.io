@@ -10,7 +10,7 @@ def enter(name):
     w.join(name,0)
     return w.users[name]
 p=enter('walk')
-p.update(lv=20,hp=155)
+p.update(lv=30,hp=155)
 reachable={0}
 for _ in w.roads:
     for z in list(reachable):reachable.update(e[2] for e in w.roads[z])
@@ -66,10 +66,10 @@ for i in range(1,99):
     assert p['lv']==i and p['xp']==0
     n=w.table[i]['units']
     for j in range(n):
-        w.grow(p,w.reward(dict(lv=i,k=0),p,1)[0])
+        w.grow(p,w.table[i]["normalXP"])
     units+=n
 assert p['lv']==99 and not p['training']
-for i in range(72000):w.grow(p,w.reward(dict(lv=99,k=0),p,1)[0])
+for i in range(72000):w.grow(p,w.table[99]["normalXP"])
 assert p['training']==400*w.balance['xpPerPoint']
 print('PASS',units,'equivalent kills to 99 and 72000 more to 400 training points')
 
@@ -107,3 +107,13 @@ for f,(dx,dy) in enumerate(w.directions):
     w.act('new',{'a':'hit'},now)
     assert rat['hp']==11-w.stats(p)['power']
 print('PASS four melee directions')
+
+# A v0.80 save inside a future wall stays in the same district.
+legacy=json.loads(server.load_hero('walk'))
+legacy.update(z=8,x=22,y=13,bag=list(range(20)),coin=401)
+legacy.pop('visited',None)
+server.store_hero('legacy',json.dumps(legacy))
+p=enter('legacy')
+assert p['z']==8 and w.clear(8,p['x'],p['y']) and p['visited']==[8]
+assert p['bag']==list(range(20))+[0]*4 and p['coin']==401
+print('PASS displaced save, inventory expansion and first visit')

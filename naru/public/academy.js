@@ -5,7 +5,7 @@ function market(){
  medicine.map((name,i)=>[name+'  '+[1,10,25,45,70,90][i]+'성  '+[5,20,80,250,800,3000][i]+'냥',()=>send('buy',{i})]))
 }
 function bags(sale=false,page=0){
- const price=[2,5,6,3,80,4,7,5,10,25,14,8,10,0,6,10,2,5,6,15]
+ const price=[2,5,6,3,80,4,7,5,10,25,14,8,10,0,6,10,2,5,6,15,11,15,19,7]
  const opts=materials.slice(page*8,page*8+8).map((v,k)=>{
   const i=k+page*8
   return [v+' × '+me.bag[i]+(sale&&price[i]?'　한 개 판매 '+price[i]+'냥':''),()=>sale&&send('sell',{i})]

@@ -244,6 +244,7 @@ function draw(x,y,f,m={},parts=[]){
  }
  leg(1-near);leg(near)
  if(dx)arm(1-near,true)
+ else if(rear){arm(1,false);arm(0,false)}
  const woman=d.gender===1
  const w=(dx?(q?6:5):7)-(woman?1:0)
  for(let j=b+1;j<=(woman?belt:v+5);j++){
@@ -285,7 +286,7 @@ function draw(x,y,f,m={},parts=[]){
   for(let i=0;i<3;i++)line(X+i,belt,X+i-2,belt+6,[ink,'#a96136','#793e26'][i])
  }
  if(dx)arm(near,false)
- else {arm(1,false);arm(0,false)}
+ else if(!rear){arm(1,false);arm(0,false)}
  if(f===1)palm(0)
  box(n-2,b-1,5,3,heads.a);box(n-1,b,3,2,heads.s)
  if(m.wave){

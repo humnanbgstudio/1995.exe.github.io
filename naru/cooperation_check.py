@@ -47,7 +47,7 @@ for m in w.mobs:
         assert old!=(m['x'],m['y']) and w.territory(m,m['x'],m['y'])
         assert all(a['z']!=m['z'] or w.dist(a,m['x'],m['y'])>3 for a in (p,q))
 print('PASS spawn separation and territory')
-p.update(z=11,x=14,y=9,coin=20)
+p.update(z=11,x=14,y=9,coin=60)
 before=w.stats(p)['power']
 w.act('p',dict(a='blade'),2000)
 assert p['coin']==0 and w.stats(p)['power']==before+3
@@ -55,3 +55,55 @@ del w.users['p']
 w.join('p',1)
 assert w.stats(w.users['p'])['power']==before+3
 print('PASS forge payment and equipment persistence')
+
+# No XP on a one-shot if the other player has not contributed.
+p=w.users['p']
+for hero in (p,q):
+    hero.update(z=1,x=5,y=8,lv=1,hp=45,leader=p['id'],credit=0,earned=0)
+w.strike(p,w.spawn(0),100,2100)
+assert p['earned']==4 and not q['earned']
+w.heal(q,p,10,2101)
+w.strike(p,w.spawn(0),100,2102)
+assert q['earned']==4 and q['share'][3]==2
+w.strike(p,w.spawn(0),100,2122)
+assert q['earned']==4
+print('PASS no contribution, healing contribution, expired contribution')
+
+p.update(z=11,x=14,y=10,coin=900,owned=[],blade=0)
+for action,cost in [('sword',120),('sword',0),('blade',60),('blade',180),('blade',540),('blade',0)]:
+    before=p['coin']
+    w.act('p',dict(a=action),2200)
+    assert before-p['coin']==cost
+assert p['slots'][0]==2 and p['blade']==3 and p['coin']==0
+print('PASS sword purchase, duplicate prevention and all upgrade costs')
+
+for m in w.mobs[142:]:
+    assert w.clear(m['z'],m['x'],m['y']) and not w.doorway(m['z'],m['x'],m['y'])
+    assert len(w.loot[m['k']])==2
+p.update(z=30,x=14,y=10,lv=30,hp=205)
+def encounter(kind,z=30):
+    m=next(m for m in w.mobs if m['k']==kind and m['z']==z)
+    m.update(x=14,y=9,sx=14,sy=9)
+    return m
+deer=encounter(13)
+w.frontier_turn(deer,2300,'p')
+assert w.dist(deer,14,10)>1
+wolf=encounter(14)
+w.frontier_turn(wolf,2300,'p')
+assert p['hp']<205
+p.update(z=31,hp=205)
+stone=encounter(15,31)
+w.frontier_turn(stone,2300,'p')
+assert p['hp']==205
+w.strike(p,stone,1,2301)
+w.frontier_turn(stone,2302,'p')
+assert p['hp']<205
+p.update(z=32,x=15,y=10,hp=205)
+archer=encounter(18,32)
+archer.update(x=15,y=7)
+w.frontier_turn(archer,2400,'p')
+assert archer.get('shot')==[15,10] and p['hp']<205
+thief=encounter(17,32)
+w.strike(p,thief,1,2401)
+assert archer['angry']>2401
+print('PASS fleeing, aggressive, passive retaliation, ranged and grouped enemies')
