@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
    p.fill("#nickname",name)
    assert p.evaluate('villager.selected===1')
    p.keyboard.press('Enter')
-  p.wait_for_function('!!me')
+  p.wait_for_function('!!me',polling=100)
  def client(name):
   p=b.new_page()
   p.on('pageerror',lambda e:errors.append(str(e)))
