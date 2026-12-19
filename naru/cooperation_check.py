@@ -93,17 +93,34 @@ w.frontier_turn(wolf,2300,'p')
 assert p['hp']<205
 p.update(z=31,hp=205)
 stone=encounter(15,31)
-w.frontier_turn(stone,2300,'p')
+w.camp_turn(stone,2300,'p')
 assert p['hp']==205
 w.strike(p,stone,1,2301)
-w.frontier_turn(stone,2302,'p')
+w.camp_turn(stone,2302,'p')
 assert p['hp']<205
 p.update(z=32,x=15,y=10,hp=205)
 archer=encounter(18,32)
-archer.update(x=15,y=7)
-w.frontier_turn(archer,2400,'p')
-assert archer.get('shot')==[15,10] and p['hp']<205
+archer.update(x=15,y=7,angry=2410)
+w.camp_turn(archer,2400,'p')
+assert archer['targetTiles']==[(15,10)] and p['hp']==205
+p['x']=16
+w.camp_turn(archer,2401,'p')
+assert archer['shot']==(15,10) and p['hp']==205
 thief=encounter(17,32)
-w.strike(p,thief,1,2401)
-assert archer['angry']>2401
-print('PASS fleeing, aggressive, passive retaliation, ranged and grouped enemies')
+w.camp_turn(thief,2411,'p')
+assert archer['angry']>2411
+print('PASS fleeing, aggressive, passive retaliation, ranged dodge and grouped enemies')
+
+chief=next(m for m in w.mobs if m.get('role')=='두령')
+p.update(x=24,y=9,hp=205,stamps=0)
+for phase,fraction in enumerate((1,.65,.35),1):
+    chief.update(hp=int(chief['maxhp']*fraction),targetTiles=[],angry=2600)
+    w.camp_turn(chief,2500+phase*4,'p')
+    assert chief['phase']==phase and chief['targetTiles']
+    assert sum(o.get('role')=='호위궁수' and o['hp']>0 for o in w.mobs)==(2 if phase>1 else 0)
+w.strike(p,chief,99999,2550)
+assert p['stamps']==1 and not w.strike(p,chief,1,2551) and p['stamps']==1
+p.update(z=0,stamps=5)
+for _ in range(2):w.kit_action('p',p,dict(op='stamp'))
+assert p['stamps']==0 and sum(r['key']=='z32' for r in p['kit'])==1
+print('PASS three phases, one guard wave, seal credit and redemption')

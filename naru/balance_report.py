@@ -10,6 +10,12 @@ NAMES = '산토끼 불여우 그늘박쥐 들쥐 월식왕 들개 멧돼지 물�
 SPACING = 1.12
 SEARCH = 6.0
 
+def species(m):
+    if m['z']==32:
+        return '산채두령' if m['role']=='두령' else '산적 '+m['role']
+    return m['rat'] or NAMES[m['k']]
+
+
 def project(m, lv, size, job=0):
     # A plain armed character. First swing hits at 160ms.
     actor = dict(lv=lv, slots=[0,0,0], gear=0, blade=0, armed=True, bosses=[], job=job)
@@ -20,7 +26,7 @@ def project(m, lv, size, job=0):
     return duration, xp, coins
 
 def rows(job=0):
-    mobs = [m for m in w.mobs if m['k'] not in (4,9,11,12) and m['rat']!='거대쥐']
+    mobs = [m for m in w.mobs if m.get('role') not in ('호위궁수','두령') and m['k'] not in (4,9,11,12) and m['rat']!='거대쥐']
     elapsed = [0.]*4
     for row in w.table[1:31]:
         lv = row['level']
@@ -48,7 +54,7 @@ def schools():
 def rewards():
     for m in w.mobs:
         lv=m['lv']
-        yield [m['id'],w.districts[m['z']],m['rat'] or NAMES[m['k']],lv,m['maxhp'],w.respawn_delay(m),
+        yield [m['id'],w.districts[m['z']],species(m),lv,m['maxhp'],'소환' if m.get('role')=='호위궁수' else w.respawn_delay(m),
                *sum((list(w.reward(m,{'lv':lv},n)) for n in [1,2,3,4]),[])]
 
 if __name__=='__main__':
@@ -77,7 +83,7 @@ if __name__=='__main__':
                         writer.writerow([r[k] for k in 'job id name lv mp cooldownSec reach area duration effect formula item count fee trial teacher'.split()])
                     continue
                 for lv in range(1,31):
-                    p=dict(lv=lv,job=job,slots=[0,0,0],gear=0,blade=0,armed=True,bosses=[],death=None)
+                    p=dict(lv=lv,z=1,job=job,slots=[0,0,0],gear=0,blade=0,armed=True,bosses=[],death=None)
                     s=w.stats(p)
                     p['hp']=s['maxHP']
                     w.damage('',p,13,1)

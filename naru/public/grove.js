@@ -178,6 +178,18 @@ function field(ms){
   const [x,y]=pos({x:me.grave[1],y:me.grave[2]})
   bevel(x-7,y-17,14,17,'#7b7775',P,D);txt(x,y-20,'묘비',G,12,true,true)
  }
+ for(const m of s.mobs){
+  const [u,v]=pos(m)
+  if(m.targetTiles?.length){
+   for(const [i,j] of m.targetTiles){
+    const [x,y]=pos({x:i,y:j})
+    box(x-13,y-19,27,26,ms%360<180?'#ec44348c':'#8c200d91')
+    box(x-12,y+5,25,2,'#ffbd6e')
+    for(const d of [-1,1])line(x-4,y-6-d*4,x+4,y-6+d*4,'#ffca80')
+   }
+   txt(u,v-mobHeight(m)-16,m.pattern,'#ffd78d',12,true,true)
+  }else if(s.now-m.cry<1.3)txt(u,v-60,m.role==='두령'?'호위대 앞으로!':'침입자다!',G,12,true,true)
+ }
  for(const m of s.mobs)for(const [i,j] of m.rush||[]){
   const [x,y]=pos({x:i,y:j})
   box(x-14,y-19,28,26,'#e5483880');box(x-13,y+6,26,1,'#ffcf72')
@@ -341,7 +353,7 @@ function field(ms){
   if(v<top+16)v=Math.min(top+305,y+23)
   box(x-14,v,29,5,D);box(x-13,v+1,Math.ceil(27*focus.hp/focus.maxhp),3,'#fb7350')
   const ward=focus.k===12&&s.mobs.some(q=>q.k===11)
-  txt(x,v-2,(focus.rat||beasts[focus.k]||'적')+(ward?' [결계]':''),P,11,true,true)
+  txt(x,v-2,mobName(focus)+(ward?' [결계]':''),P,11,true,true)
  }
  for(let j=sparks.length-1;j>=0;j--){
  let e=sparks[j],[x,y]=pos(e)

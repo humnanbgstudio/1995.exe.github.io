@@ -3,7 +3,7 @@ import csv
 import sys
 from math import ceil
 from pathlib import Path
-from balance_report import NAMES, SEARCH, rows, w
+from balance_report import species, SEARCH, rows, w
 
 
 def write(name,header,data):
@@ -20,7 +20,7 @@ def inventory():
         for m in w.mobs:
             if r['zone']==m['z'] or r['key'] in w.candidates(r['job'],m['lv'],r['grade']):
                 zones.add(w.districts[m['z']])
-                foes.add(m.get('rat') or NAMES[m['k']])
+                foes.add(species(m))
         yield [r['key'],r['name'],w.parts[r['slot']],w.jobs[r['job']] if r['job'] else '공용',r['lv'],w.grades[r['grade']],
                r['attack'],r['defense'],r['hp'],r['mp'],r['bonus'],0,100,r['buy'],r['sell'],
                '/'.join(sorted(zones)),'/'.join(sorted(foes)),r['art'],r['icon'],r['ground'],
@@ -32,7 +32,7 @@ def odds():
     seen=set()
     for m in w.mobs:
         z,k,lv=m['z'],m['k'],m['lv']
-        name=m.get('rat') or NAMES[k]
+        name=species(m)
         if (z,name,lv) in seen:continue
         seen.add((z,name,lv))
         prefix=[w.districts[z],name,lv]
@@ -45,12 +45,14 @@ def odds():
             yield prefix+['공용','추가',{'들쥐':'쥐꼬리','회색쥐':'회색가죽','붉은쥐':'붉은송곳니'}[name],25]
         if z in [4,5,17,18,19]:
             yield prefix+['공용','추가 재료 보정',w.materials[14+int(z in [5,18,19])],'100 ×3' if k in [9,12] else '100' if k in [8,11] else '20 (5회 실패 후 보장)']
-        yield prefix+['공용','고유',w.catalog['z'+str(z)]['name'],w.unique_odds/100]
+        chief=m.get('role')=='두령'
+        if chief:yield prefix+['공용','교환','두령의 인장',100]
+        yield prefix+['공용','고유',w.catalog['z'+str(z)]['name'],(5+.95*w.unique_odds/100) if chief else w.unique_odds/100]
         for job in range(1,5):
             for grade,weight in enumerate(w.gear_odds):
                 keys=w.candidates(job,lv,grade)
                 for key in keys:
-                    pct=(1-w.unique_odds/10000)*weight/100/len(keys)
+                    pct=(.95 if chief else 1)*(1-w.unique_odds/10000)*weight/100/len(keys)
                     yield prefix+[w.jobs[job],w.grades[grade],w.catalog[key]['name'],round(pct,6)]
 
 
@@ -74,7 +76,7 @@ def projection():
             lv=row[0]
             zone=row[4]
             line=attr[(j-1)*60+lv*2-1]
-            group=[m for m in w.mobs if w.districts[m['z']]==zone and m['k'] not in (4,9,11,12) and m.get('rat')!='거대쥐']
+            group=[m for m in w.mobs if w.districts[m['z']]==zone and m.get('role') not in ('호위궁수','두령') and m['k'] not in (4,9,11,12) and m.get('rat')!='거대쥐']
             delay=w.attack_intervals[j if lv>=5 else 0]+.12
             combat=sum(.16+(ceil(m['maxhp']/line[4])-1)*delay for m in group)
             lap=max(combat+SEARCH*len(group),max(w.respawn_delay(m) for m in group)+combat/len(group))

@@ -104,7 +104,7 @@ function stats(){
  txt(535,276,'B 닫기',B,12,true)
  }else{
  box(444,80,182,205,'#d4c198')
- const lines=tab===1?['공격 '+p.power+'  방어 '+p.armor+'  강화 +'+p.blade,'약초 '+p.pot+' [E]  달조각 '+p.shard,'─ 장비 순환 · 해제 ─',...['X 무기','Z 옷','R 머리'].map((v,i)=>v+'  '+(!i?weaponTitle(p):itemNames[p.slots[i]])),...[[1,2,8],[3,4,5],[6,7]].map(ids=>ids.filter(n=>p.owned.includes(n)).map(n=>itemNames[n]).join(' ')||'·'),'C 공방  '+['조끼','매듭','옥'].filter((v,i)=>p.gear&(1<<i)).join(' '),...[[0,1],[2,3,4]].map(ids=>ids.map(i=>materials[i]+' '+p.bag[i]).join(' '))]:['방향키 이동  Shift 회전','A 검격　1 월광술','2 꽃바람　3 비기',', 줍기　Shift+, 모두','F 대화　E 약초','T 이동 · 귀환','G 파티　Shift+G 탈퇴','J 전직　C 제작',', 줍기 H 인사 V 손짓','Enter 말하기　M 소리','F2 별명　Esc 닫기','K 기술 L 재료 P 약 Y 성장']
+ const lines=tab===1?['공격 '+p.power+'  방어 '+p.armor+'  강화 +'+p.blade,'약초 '+p.pot+' [E]  달조각 '+p.shard,'─ 장비 순환 · 해제 ─',...['X 무기','Z 옷','R 머리'].map((v,i)=>v+'  '+(!i?weaponTitle(p):itemNames[p.slots[i]])),...[[1,2,8],[3,4,5],[6,7]].map(ids=>ids.filter(n=>p.owned.includes(n)).map(n=>itemNames[n]).join(' ')||'·'),'C 공방  '+['조끼','매듭','옥'].filter((v,i)=>p.gear&(1<<i)).join(' '),...[[0,1],[2,3,4]].map(ids=>ids.map(i=>materials[i]+' '+p.bag[i]).join(' '))]:['방향키 이동  Shift 회전','A 검격　1 월광술','2 꽃바람　3 비기',', 줍기　Shift+, 모두','F 대화　E 약초','T 이동 · 귀환','G 파티　Shift+G 탈퇴','J 전직　C 제작',', 줍기 H 인사 V 손짓','Enter 말하기　N 소리','F2 별명　Esc 닫기','K 기술 L 재료 Shift+P 약 Y 성장']
  lines.forEach((t,i)=>txt(451,95+i*16,t))
  }
  guide(p)
@@ -164,6 +164,7 @@ function choose(i){
  if(fn){dialog=null;fn()}
 }
 function talk(i){
+ if(me.z===32&&Math.abs(me.x-26)+Math.abs(me.y-4)<=1)return send("cache")
  if(me.z===25&&Math.abs(me.x-25)+Math.abs(me.y-5)<=1)return send('cache')
  const here=locals().map(([n,x,y])=>[n,Math.abs(x-me.x)+Math.abs(y-me.y)]).sort((a,b)=>a[1]-b[1])
  if(i==null&&me.z===6){
@@ -237,8 +238,7 @@ function key(k,shift=false){
  if(k==='KeyW')send('weapon')
  if(k==='Comma')send('take',{all:shift})
  if(k==='KeyF')talk()
- if(k==='KeyI')tab=1
- if(k==='KeyS'||k==='Escape')tab=0
+ if(k==='Escape')tab=0
  if(k==='F1'||k==='Slash')tab=2
  if(k==='Enter'||k==='Quote')write('chat')
  if(k==='F2')write('rename')
@@ -281,11 +281,7 @@ canvas.onclick=e=>{
  pointer.x=x-10;pointer.y=y-15
  if(titleOpen&&!form.hidden)return
  if(!input.hidden){input.hidden=true;return}
- if(dialog&&itemArt.has(dialog.title)&&x>=446&&y>=244&&y<388&&performance.now()-lastPress<470){
-  const n=[...pack(me).keys()][bagPage*20+Math.floor((x-446)/37)+5*Math.floor((y-244)/36)]
-  if(n===dialog.title&&/^(장착|해제|사용)$/.test(dialog.opts[0][0])){choose(0);return}
- }
- if(dialog&&!dialog.chart&&(x<55||x>385||y>406)){dialog=null;return}
+ if(dialog&&!dialog.chart&&(x<39||x>406||y>406)){dialog=null;return}
  buttons.slice().reverse().find(b=>x>=b.x&&y>=b.y&&x<b.x+b.w&&y<b.y+b.h)?.fn()
 }
 canvas.addEventListener('pointermove',e=>{
@@ -323,6 +319,11 @@ function update(data){
  if(old){
  if(me.hit>old.hit||me.atk>old.atk||me.hp<old.hp||me.earned>old.earned){routeWalk=null;nextTile=null}
  changes(old)
+ if(data.drops.some(d=>d.gear&&city.gear[d.gear.key].grade>=2&&!s.drops.some(o=>o.gear?.uid===d.gear.uid))||
+    me.kit.some(r=>r.origin!=null&&city.gear[r.key].grade>=2&&!old.kit.some(q=>q.uid===r.uid)&&!s.drops.some(o=>o.gear?.uid===r.uid))){
+  tone(740,880,.14,.05);tone(1109,1480,.29,.05,.1)
+ }
+ if(me.stamps>old.stamps)add('두령의 인장 획득 · '+me.stamps+'개', '#78398c')
  for(const item of me.kit||[])if(!old.kit?.some(q=>q.uid===item.uid)){
   const r=city.gear[item.key]
   add('장비 획득 · '+city.grades[r.grade]+' '+r.name+'  [I]',r.grade>=2?'#683485':'#16504a',2)

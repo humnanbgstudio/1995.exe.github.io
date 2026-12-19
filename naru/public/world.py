@@ -120,7 +120,7 @@ def clear(z,x,y):
 def dist(p,x,y):return abs(p['x']-x)+abs(p['y']-y)
 def save(t,p):
     if p['z'] not in p.setdefault('visited',[]):p['visited'].append(p['z'])
-    store_hero(t,json.dumps({k:p[k] for k in ('name','hp','mp','lv','xp','coin','pot','blade','shard','quest','armed','charge','book','job','bag','gear','owned','slots','design','changes','arts','training','med','bosses','death','grave','potion_at','version','miss','cool','z','x','y','face','bar','autoLoot','cacheFound','visited','trialKills','kit','wear','hideHat','starterClaimed')}))
+    store_hero(t,json.dumps({k:p[k] for k in ('name','hp','mp','lv','xp','coin','pot','blade','shard','quest','armed','charge','book','job','bag','gear','owned','slots','design','changes','arts','training','med','bosses','death','grave','potion_at','version','miss','cool','z','x','y','face','bar','autoLoot','cacheFound','visited','trialKills','kit','wear','hideHat','starterClaimed','stamps','campCache')}))
 def occupant(z,x,y,skip=None):
     return next((q for q in users.values() if q is not skip and q['z']==z and not dist(q,x,y)),None)
 
@@ -168,6 +168,8 @@ def join(t,look,design=None):
         rescale(p,(55+5*p['lv'],30))
     p.update(version=7)
     p.setdefault('starterClaimed',False)
+    p.setdefault('campCache',False)
+    p.setdefault('stamps',0)
     p.setdefault('kit',[])
     p.setdefault('wear',[None]*len(parts))
     p.setdefault('hideHat',False)
@@ -213,11 +215,112 @@ frontier=[
  for z,lv,types in [(30,18,[13,14]),(31,22,[15,16]),(32,26,[17,18]),(33,10,[14,13])]
  for j,(x,y) in enumerate([(3,9),(6,11),(5,15),(8,8),(10,6),(13,5),(15,12),(17,10),(17,15),(21,9),(24,8),(25,16)])
  for k in [types[j%2]] if not any(a<=x<=b and u<=y<=v for a,u,b,v,_ in sites[z])]
+frontier.extend([(32,20,9,18,30),(32,26,10,18,30)])
+# The patrol, mine and keep use the same position-locked attack telegraphs.
+camp_roles={
+    (3,9):'보초',(6,11):'궁수',(5,15):'약탈꾼',(8,8):'칼잡이',
+    (10,6):'도끼병',(13,5):'궁수',(15,12):'칼잡이',(17,10):'보초',
+    (17,15):'약탈꾼',(21,9):'도끼병',(24,8):'두령',(25,16):'궁수',
+    (20,9):'호위궁수',(26,10):'호위궁수',
+}
+camp_hp={'보초':420,'궁수':320,'약탈꾼':270,'칼잡이':475,'도끼병':820,'두령':19200,'호위궁수':330}
+def camp_turn(m,now,t):
+    role=m['role']
+    chief=role=='두령'
+    archer=role in ('궁수','호위궁수','갱도박쥐')
+    z,x,y=m['z'],m['x'],m['y']
+    home=m['sx'],m['sy']
+    m['next']=now+.79
+    if m.get('targetTiles'):
+        cells=m.pop('targetTiles')
+        for token,q in users.items():
+            if q['z']==z and (q['x'],q['y']) in cells:
+                damage(token,q,m['force'],now)
+                if archer and not q['death'] and m['cycle']%3==0:q.update(poison=now+5,venom=now+2)
+        m.update(state='공격',attack=now,shot=cells[0] if archer else None,next=now+(.75 if chief and m['phase']==3 else 1.4))
+        return
+    awake=m.get('angry',0)>now
+    if t is None or not awake and (role=='광맥돌이' or dist(users[t],x,y)>(4 if chief else 5)):
+        m['state']='복귀' if dist(m,*home)>1 else '대기'
+        if m['state']=='복귀':approach(m,home)
+        elif not chief and random.random()<.2:
+            a,b=random.choice(directions)
+            if free(m,x+a,y+b):m.update(x=x+a,y=y+b,state='배회')
+        if chief and not awake and m['hp']<m['maxhp']:
+            m.update(hp=camp_hp['두령'],cycle=0,phase=1,called=False,engaged=False,maxhp=camp_hp['두령'])
+            for o in mobs:
+                if o.get('role')=='호위궁수':o.update(hp=0,next=now+86400)
+        return
+    q=users[t]
+    dx,dy=q['x']-x,q['y']-y
+    n=abs(dx)+abs(dy)
+    if role=='보초' and now>m.get('callAt',0):
+        m.update(callAt=now+15,cry=now)
+        for o in mobs:
+            if o['z']==z and o['hp'] and o.get('role')!='두령' and dist(o,x,y)<=5:o['angry']=now+6
+    if not awake and role!='광맥돌이':
+        m.update(state='발견',angry=now+8,next=now+.4)
+        return
+    m['angry']=now+7
+    phase=1+(m['hp']<=m['maxhp']*.7)+(m['hp']<=m['maxhp']*.4) if chief else 1
+    m['phase']=phase
+    if phase>=2 and not m.get('called'):
+        m.update(called=True,cry=now)
+        for o in mobs:
+            if o.get('role')=='호위궁수':
+                fresh=spawn(o['id'])
+                for u,v in sorted(((a,b) for a in range(18,28) for b in range(4,14)),key=lambda c:dist(fresh,*c)):
+                    if free(fresh,u,v):
+                        o.clear();o.update(fresh,hp=fresh['maxhp'],x=u,y=v,angry=now+10,next=now+1)
+                        break
+    if (role=='약탈꾼' and m['hp']<m['maxhp']*.33 and n<4 or archer and n<3) and now>m.get('fled',0):
+        for f,(a,b) in enumerate(directions):
+            if abs(dx-a)+abs(dy-b)>n and free(m,x+a,y+b):
+                m.update(x=x+a,y=y+b,face=f,state='도주',fled=now+2.7)
+                return
+    if n>(6 if archer else 2 if chief else 1):
+        m['state']='추적'
+        approach(m,(q['x'],q['y']))
+        if role=='칼잡이':m['next']=now+.49
+        return
+    face=(2 if dx>0 else 1) if abs(dx)>abs(dy) else (0 if dy>0 else 3)
+    a,b=directions[face]
+    cycle=m.get('cycle',0)+1
+    m.update(face=face,cycle=cycle,shot=None)
+    force=16+m['lv']//3
+    heavy=(chief and (cycle%3!=0 or phase==3)) or (role=='광맥돌이' and cycle%3==0)
+    if heavy or role=='도끼병' or archer:
+        if chief and phase==3 and cycle%2:
+            cells=[(x+i,y+j) for i in range(-3,4) for j in range(-3,4) if 0<abs(i)+abs(j)<=3]
+            label,force,delay='회전참',112,1.65
+        elif chief and cycle%3==2:
+            cells=[(x+a*i+b*j,y+b*i-a*j) for i in range(1,4) for j in range(-2,3)]
+            label,force,delay='전방 쪼개기',95,1.22
+        else:
+            r=0 if archer else 1
+            cells=[(x+dx+i,y+dy+j) for i in range(-r,r+1) for j in range(-r,r+1)]
+            label,force,delay=('독화살',27,.88) if archer else ('내리찍기',125 if chief else 64,1.18)
+        m.update(targetTiles=cells,pattern=label,force=force,state='준비',next=now+delay)
+    else:
+        m.update(state='공격',attack=now,next=now+(1.22 if role=='칼잡이' else 1.9))
+        damage(t,q,42 if chief else force,now)
+
 def spawn(i):
     if i>=142:
         z,x,y,k,lv=frontier[i-142]
         hp=lv*5+[0,9,36,-8,14,2][k-13]
-        return dict(rat='',lv=lv,id=i,z=z,x=x,y=y,sx=x,sy=y,k=k,hp=hp,maxhp=hp,next=0,hit=0,face=1,attack=0,warn=None,pulse=0)
+        role=''
+        sleeping=False
+        if z==32:
+            role=camp_roles[x,y]
+            sleeping=role=='호위궁수'
+            k=18 if '궁수' in role else 17
+            hp=camp_hp[role]
+            if role=='두령':lv=30
+        elif z==31:
+            role='광맥돌이' if k==15 else '갱도박쥐'
+            hp=425 if k==15 else 248
+        return dict(role=role,state='대기',phase=1,rat='',lv=lv,id=i,z=z,x=x,y=y,sx=x,sy=y,k=k,hp=0 if sleeping else hp,maxhp=hp,next=8640000000 if sleeping else 0,hit=0,face=1,attack=0,warn=None,pulse=0)
     z=i//14+1
     j=i%14
     x,y=[(5,7),(8,4),(8,11),(12,8),(12,4),(14,13),(17,7),(19,15),(22,5),(24,8),(26,12),(9,15),(5,14),(20,10)][j]
@@ -359,7 +462,7 @@ def instance(key,source=None):
     # Store the actual source on each copy, including identical rings.
     return dict(uid=secrets.token_hex(12),key=key,plus=0,life=100,
                 origin=source['z'] if source else None,
-                monster=source['k'] if source else None,rat=source.get('rat','') if source else '')
+                monster=source['k'] if source else None,rat=(source.get('role') or source.get('rat','')) if source else '')
 def outfit(p):
     return [(catalog[r['key']],r) for r in p.get('kit',[]) if r['uid'] in p.get('wear',[])]
 def wardrobe(p):
@@ -386,7 +489,11 @@ def gearroll(p,m):
 
 def kit_action(t,p,d):
     op=d.get('op')
-    if op=='hat':p['hideHat']=not p['hideHat']
+    if op=='stamp':
+        if p['z'] not in peace or p['stamps']<5 or len(p['kit'])>=32:return '마을에서 인장 5개와 가방 한 칸이 필요합니다.'
+        p['stamps']-=5
+        p['kit'].append(instance('z32'))
+    elif op=='hat':p['hideHat']=not p['hideHat']
     elif op=='sort':p['kit'].sort(key=lambda r:(catalog[r['key']]['slot'],-catalog[r['key']]['lv'],r['key']))
     elif op in ('buy','craft','claim'):
         r=catalog.get(str(d.get('key')))
@@ -538,7 +645,8 @@ def damage(t,p,amount,now):
         p['dodgeMeter']-=100
         p['evaded']=now
         return
-    amount=max(1,amount-stats(p)['armor'])
+    armor=stats(p)['armor']
+    amount=max(1,round(amount*18/(18+armor)) if p['z'] in (31,32) else amount-armor)
     if p.get('guard',0)>now:p['blocked']=now;amount=max(1,amount*2//5)
     if p.get('shield',0)>now and p['absorb']:
         used=min(p['absorb'],amount);amount-=used;p['absorb']-=used
@@ -708,7 +816,8 @@ def tick(now):
         if m.get('taunted',0)>now:
             t=next((u for u,q in users.items() if q['id']==m['taunt'] and not q['death'] and q['z']==m['z']),t)
         if k>=13:
-            frontier_turn(m,now,t)
+            if m.get('role'):camp_turn(m,now,t)
+            else:frontier_turn(m,now,t)
             continue
         if m.get('rat'):
             rat_turn(m,now,t)
@@ -787,6 +896,8 @@ def tick(now):
                 if dist(p,x,y)<n and free(m,x,y):
                     m.update(x=x,y=y,face=directions.index((dx,dy)));break
 def respawn_delay(m):
+    if m.get('role')=='호위궁수':return 8640000000
+    if m.get('role')=='두령':return 480
     if m['k']>=13:return 52
     if m.get('rat')=='거대쥐':return 300
     if m['k'] in (4,9,12):return 600
@@ -803,9 +914,14 @@ def strike(p,m,dmg,now):
         m['hp']=m['maxhp']=round(m['hp']*[1,1,1.75,2.45,3.1][count])
     if m['k']==12 and any(o['hp'] and o['k']==11 for o in mobs):dmg=max(1,dmg//8)
     m.update(hp=max(0,m['hp']-dmg),hit=now,dmg=dmg)
+    if m.get('role')=='두령' and not m.get('engaged'):
+        count=sum(allied(p,q) and q['z']==32 and dist(q,m['x'],m['y'])<=10 for q in users.values())
+        extra=max(0,count-2)*8800
+        m.update(engaged=True,hp=m['hp']+extra,maxhp=m['maxhp']+extra)
     if m['k']>=13:
+        if not m.get('targetTiles'):m['state']='피격'
         m['angry']=now+8
-        if m['k']==17:
+        if m['k']==17 and not m.get('role'):
             for o in mobs:
                 if o['hp'] and o['z']==m['z'] and dist(o,m['x'],m['y'])<=4:o['angry']=now+6
     if m['k']==0 and m['hp']:m['next']=now+.22
@@ -815,7 +931,7 @@ def strike(p,m,dmg,now):
                 o['angry']=now+5
                 if o is m or o.get('attack',0)+1.24<=now:o['next']=now+.5
     if m['hp']:return False
-    m['next']=now+respawn_delay(m)
+    m.update(state='사망',targetTiles=[],next=now+respawn_delay(m))
     eligible=[(t,q) for t,q in users.items() if allied(p,q) and q['z']==m['z'] and
               (not q['death'] or m['k'] in (4,9,12)) and now-q.get('credit',-100)<=20 and dist(q,m['x'],m['y'])<=10]
     for token,q in eligible:
@@ -841,6 +957,9 @@ def strike(p,m,dmg,now):
         if q['quest'] and q['autoLoot']:grant(q,goods);q['coin']+=money
         else:drops.append(dict(z=m['z'],owner=q['id'],money=money,goods=goods,item=next((equipment_names.index(n) for n in goods if n in equipment_names),0),x=m['x'],y=m['y'],until=now+80))
         gear=gearroll(q,m)
+        if m.get('role')=='두령':
+            q['stamps']+=1
+            if random.random()<.05:gear=instance('z32',m)
         if gear:
             if q['quest'] and q['autoLoot'] and len(q['kit'])<32:q['kit'].append(gear)
             else:drops.append(dict(z=m['z'],owner=q['id'],goods=[catalog[gear['key']]['name']],gear=gear,
@@ -854,9 +973,9 @@ def reward(m,p,count):
     lv=min(99,p['lv']);diff=m['lv']-lv
     scale=5 if diff<=-9 else 40 if diff<=-5 else 75 if diff<=-3 else 100 if diff<=2 else 110 if diff<=5 else 70
     # Ordinary encounters are priced in 20-second training units.
-    boss=m['k'] in (4,9,12)
+    boss=m['k'] in (4,9,12) or m.get('role')=='두령'
     pace=max(7.5 if m.get('rat') else 6.5,6.16+1.12*((m['maxhp']-1)//(lv+5)))
-    if boss:pace=400
+    if boss:pace=270 if m.get('role')=='두령' else 400
     # Parties spend fewer swings per kill. Apply a personal bonus after this saving.
     group=max(7.5 if m.get('rat') else 6.5,6.16+1.12*((m['maxhp']-1)//((lv+5)*count)))
     seconds=pace if count==1 or boss else group
@@ -1045,6 +1164,11 @@ def act(t,d,now):
         if not p['quest']:return '달조각 의뢰 완료 후 설정할 수 있습니다.'
         p['autoLoot']=not p['autoLoot'];save(t,p)
         return '자동 줍기 '+('켬' if p['autoLoot'] else '끔')
+    if a=='cache' and p['z']==32 and dist(p,26,4)<=1:
+        if p['campCache']:return '빈 보물함입니다.'
+        if not p['stamps']:return '두령의 인장이 있어야 열립니다.'
+        p['campCache']=True;p['bag'][21]+=5;save(t,p)
+        return '산채의 비밀 · 은광석 5개 획득'
     if a=='cache' and p['z']==25 and dist(p,25,5)<=1:
         if p['cacheFound']:return '빈 보물함입니다.'
         if any(m.get('rat')=='거대쥐' and m['hp'] for m in mobs):return '거대쥐가 보물함을 지킵니다.'
@@ -1343,13 +1467,13 @@ def discipline(t,p,i,now):
         for m in targets:
             marks.append((m['x'],m['y']))
             if j==1 and i==24:
-                m.update(taunt=p['id'],taunted=end,angry=end,next=min(m['next'],now+.3))
+                m.update(taunt=p['id'],taunted=end,angry=end,next=m['next'] if m.get('targetTiles') else min(m['next'],now+.3))
                 continue
             bonus=0
             if j==3:
                 if i in (20,23):m['ember']=end
                 if i==22 and m.get('ember',0)>now:bonus=80;m['ember']=0
-                if i in (21,24):m['next']=max(m['next'],end);m['ice']=end
+                if i in (21,24) and m.get('role')!='두령':m['next']=max(m['next'],end);m['ice']=end
             if j==2 and i==23:m.update(caster=p['id'],ticks=5,venom=now+1,dot=max(1,power*30//100))
             if j==1 and i==20:
                 p['slash']=[now+.24,m['id'],p['z'],max(1,power*pct//100)]

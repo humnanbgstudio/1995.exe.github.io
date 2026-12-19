@@ -23,14 +23,14 @@ function groupMenu(){
  '처치 지점 10칸 · 최근 20초 기여자 분배','기여 인원별 경험치 · 전리품 개별 지급'],opts)
 }
 function adventureKey(k,shift){
- if(k==='KeyG'){
+ if(k==='KeyG'||k==='KeyP'&&!shift){
  if(shift&&me.leader)send('leave')
  else groupMenu()
  }
  if(k==='KeyY')journey()
  if(k==='KeyK')school()
  if(k==='KeyL')bags()
- if(k==='KeyP')menu('회복약',['공용 대기 3초'],medicine.map((n,i)=>[n+' × '+[me.pot,...me.med][i],()=>send('pot',{i})]))
+ if(k==='KeyP'&&shift)menu('회복약',['공용 대기 3초'],medicine.map((n,i)=>[n+' × '+[me.pot,...me.med][i],()=>send('pot',{i})]))
  if(k==='KeyT')menu('나루 길잡이',me.z?['주막 앞으로 돌아갈까요?']:['목적지를 선택하세요. T를 다시 누르면 귀환해요.'],
  me.z?[['주막 귀환',()=>send('travel',{i:0})]]:['1성　달빛들판 · 산토끼와 들쥐','3성　달그늘 숲 · 불여우와 박쥐','5성　월식굴 · 동쪽 끝 월식왕','3성　갈대여울 · 물귀신','10성　빈 숯가마 · 불씨 셋 먼저'].map((t,j)=>[(me.lv<[1,3,5,3,10][j]?'[잠김] ':'')+t,()=>send('travel',{i:j+1})]))
  if(k==='KeyJ')menu('사문 선택',[me.job?(me.changes||me.lv>=10?'직업 확정 · '+jobs[me.job]:'9성까지 변경 한 번 · 단계 유지'):'5성부터 마을에서 가입 · 직업을 살펴보세요.'],
@@ -43,9 +43,9 @@ function guide(p){
  const target=s.mobs.find(m=>Math.abs(m.x-p.x)+Math.abs(m.y-p.y)<=1)
  const ready=Math.max(0,Math.ceil(3-(s.now-(p.legacy??0))))
  const next=p.lv<5?'5성 전직 · 갈대여울':!p.job?'마을에서 J 전직':!p.arts.length?'F 사부 · '+s.npcs[masters[p.job]][2]:p.z===5?'불씨 셋 먼저 · 동쪽':p.z===4?'물귀신  (024,008)':p.lv<10?'10성 빈 숯가마 개방':p.z===3?'월식왕  (024,008)':'T 길잡이 · 빈 숯가마'
- const list=[p.invite?'★ G 초대 확인':target?beasts[target.k]+'  '+target.hp+' / '+target.maxhp:'T 이동   G 파티',
+ const list=[p.invite?'★ G 초대 확인':target?mobName(target)+'  '+target.hp+' / '+target.maxhp:'T 이동   G 파티',
  p.job?'3 '+skills[p.job]+(ready?'  '+ready+'초':'  준비'):'J 직업   C 제작',next,
- p.grave?'묘비 '+zones[p.grave[0]]+' '+p.grave[1]+','+p.grave[2]:p.quest?'K 기술 · L 재료 · P 약':'달조각 '+Math.min(3,p.shard)+'/3 · '+(p.shard>=3?'연화 F':'쉼표 줍기')]
+ p.grave?'묘비 '+zones[p.grave[0]]+' '+p.grave[1]+','+p.grave[2]:p.quest?'K 기술 · L 재료 · Shift+P 약':'달조각 '+Math.min(3,p.shard)+'/3 · '+(p.shard>=3?'연화 F':'쉼표 줍기')]
  list.forEach((t,i)=>txt(450,316+i*16,t,i===3||!i&&p.invite?'#872b28':D))
 }
 function roster(){

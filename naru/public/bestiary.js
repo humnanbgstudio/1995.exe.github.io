@@ -1,6 +1,6 @@
 // Integer pixel silhouettes, relative to the occupied tile's foot.
 function mobHeight(m){
- return m.rat==='거대쥐'?32:[29,27,36,19,48,28,28,26,22,47,36,27,48,45,29,36,36,44,44][m.k]
+ return m.role==='두령'?65:m.rat==='거대쥐'?32:[29,27,36,19,48,28,28,26,22,47,36,27,48,45,29,36,36,44,44][m.k]
 }
 const bestiary=(()=>{
  const ink='#191520',ivory='#f6dfb1',rose='#d18475',ember='#ffb855'
@@ -243,8 +243,16 @@ const bestiary=(()=>{
   if(water)box(-1,-16,3,2,hi)
   if(stone)line(-2,-15,3,-16,hi)
  }
- function rogue({k,side,back,step,bite}){
-  const bow=k===18,cloth=bow?'#416051':'#893836',fold=bow?'#27383b':'#522536',trim=bow?'#84a075':'#c46242'
+ function rogue({k,side,back,step,bite,role,prep}){
+  const chief=role==='두령',axe=chief||role==='도끼병'
+  if(chief)c.scale(1.35,1.35)
+  if(prep)c.translate(-2,-2)
+  if(role==='약탈꾼'){
+   oval(-8,-22,9,11,'#92522f');oval(-10,-23,6,8,'#c08447')
+   line(-14,-29,-7,-18,ivory);box(-11,-34,7,3,'#c29652')
+  }
+
+  const bow=k===18,cloth=({'약탈꾼':'#c38d3d','보초':'#5c6484','칼잡이':'#8f4343','두령':'#b72f21','도끼병':'#64626c','호위궁수':'#803963'})[role]||(bow?'#416051':'#893836'),fold=bow?'#27383b':'#522536',trim=bow?'#84a075':'#c46242'
   for(const d of signs){
    const x=d*(side?3+step:4),y=side?0:Math.min(0,d*step)
    box(x-3,y-14,7,14,ink);box(x-2,y-13,5,9,'#4c4551')
@@ -270,7 +278,23 @@ const bestiary=(()=>{
   }
   box(x-7,-36,15,3,cloth);line(x-5,-36,x+4,-36,trim)
   line(x-6,-35,x-12,-31,cloth)
-  if(bow){
+  if(axe){
+   for(const d of signs){
+    box(6*d-3,-27,8,5,ink);box(6*d-2,-26,6,3,chief?'#c58a42':'#787f89')
+    line(2*d,-34,9*d,-39,ivory)
+   }
+   box(-7,-39,15,4,chief?'#d8a338':'#777b7d')
+   if(chief){box(-1,-44,3,8,'#cd2d23');box(-3,-29,7,5,ink)}
+   const X=bite?23:prep?3:15,Y=bite?-8:prep?-45:-34
+   line(8,-13,X,Y,ink);line(9,-13,X+1,Y,'#b77b48')
+   shape('#5f6673',X-7,Y-4,X+5,Y-2,X+8,Y+7,X,Y+4,X-7,Y+6)
+   line(X-7,Y+6,X,Y+4,ivory);line(X,Y+4,X+8,Y+7,ivory)
+   box(X-1,Y-2,3,5,'#bd793c')
+  }else if(role==='보초'){
+   const u=bite?24:12,v=bite?-16:-40
+   line(7,-5,u,v,ink);line(8,-5,u+1,v,'#d4a466');shape(ivory,u-2,v,u+1,v-6,u+3,v)
+   box(-13,-25,10,15,ink);box(-12,-24,8,13,'#70738f');box(-10,-21,4,6,'#d6a555')
+  }else if(bow){
    line(10,-30,15,-20,'#e2ad69');line(15,-20,11,-7,'#e2ad69')
    line(10,-30,bite?3:9,-19,ivory);line(bite?3:9,-19,11,-7,ivory)
    if(!back)line(6,-19,18,-19,ink)
@@ -282,12 +306,12 @@ const bestiary=(()=>{
  }
  return function(m,t,ms,age,dead){
   const k=m.k,clock=Math.floor(ms)+(m.id||0)*127
-  const pose={k,rat:m.rat,side:m.face===1||m.face===2,back:m.face===3,clock,dead,
+  const pose={k,role:m.role,prep:m.targetTiles?.length,rat:m.rat,side:m.face===1||m.face===2,back:m.face===3,clock,dead,
    walk:t<1,step:t<1?[0,2,1,0,-2,-1][Math.floor(Math.max(0,t)*6)]:0,bite:age>=0&&age<.22}
   if([2,4,16].includes(k))bat(pose)
   else if(k===7)serpent(pose)
   else if(k===3||coats[k])fur(pose)
-  else if(k===17||k===18)rogue(pose)
+  else if(k===17||k===18)rogue({...pose,bite:pose.bite||pose.prep&&k===18})
   else spirit(pose)
  }
 })()
@@ -295,7 +319,7 @@ function drawMob(m,x,y,t,ms,death=null,focused=false){
  const age=(s?.now??0)-m.attack
  const hurt=(death??(ms-(moving.get(m.id)?.hurt??-999)))-160
  const hit=hurt>=0&&hurt<110,dead=death!==null&&death>=265
- const boss=[4,9,12].includes(m.k)||m.rat==='거대쥐'
+ const boss=m.role==='두령'||[4,9,12].includes(m.k)||m.rat==='거대쥐'
  if(m.shot&&age>=0&&age<.36){
   const [u,v]=pos({x:m.shot[0],y:m.shot[1]}),k=age/.36
   const sx=x+(u-x)*k,sy=y-17+(v-y)*k
@@ -326,9 +350,13 @@ function drawMob(m,x,y,t,ms,death=null,focused=false){
  const v=y-mobHeight(m)
  if(boss){
   const ward=m.k===12&&s.mobs.some(q=>q.k===11)
-  txt(x,v-2,(m.rat||beasts[m.k])+(ward?' [결계]':''),G,12,true,true)
+  txt(x,v-2,mobName(m)+(ward?' [결계]':''),G,12,true,true)
  }
  if(boss||hurt>=0&&hurt<1450){
   box(x-11,v,23,4,D);box(x-10,v+1,Math.ceil(21*m.hp/m.maxhp),2,G)
  }
+}
+
+function mobName(m){
+ return m.role==='두령'?'산채두령 · '+m.phase+'단계':m.role&&m.z===32?'산적 '+m.role:m.rat||beasts[m.k]||'적'
 }

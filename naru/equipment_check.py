@@ -102,6 +102,12 @@ def exercise():
     for ix in [7,8]:act('wear',uid=a['kit'][ix-5]['uid'],slot=ix)
     assert len(set(a['wear'][7:9]))==2
     a['kit'].extend(w.instance('z13') for _ in range(28))
+    before_ids={o['uid'] for o in a['kit']}
+    act('wear',uid=one)
+    assert a['wear'][0]==one
+    act('wear',uid=two)
+    assert a['wear'][0]==two and {o['uid'] for o in a['kit']}==before_ids
+    print('PASS swap in a completely full bag')
     drop()
     pending=next(d['gear']['uid'] for d in w.drops if d['owner']==a['id'] and 'gear' in d)
     take('a')

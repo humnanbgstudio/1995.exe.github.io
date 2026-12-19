@@ -112,15 +112,38 @@ function sitePaint(z,[a,b,d,e,type]){
   else if(type==='cart'){
    oreCart(w)
   }else if(type==='tent'){
-   for(let j=0;j<79;j++){
-    const r=19+Math.floor(j*.62)
-    box(w/2-r,-80+j,2*r,1,j%14<2?'#7e3a28':'#b06138')
-    if(j>37)box(w/2-(j-37)*.43,-80+j,j-37,1,D)
+   const chief=a>10
+   disk(w/2,-5,w/2+16,18,'#38232288')
+   for(const f of [-1,1]){
+    const anchor=w/2+f*(w/2+12)
+    line(w/2+f*29,-81,anchor,-5,'#e2c290');wood(anchor-2,-14,5,13)
    }
-   pennant(3,-18,'#9e3129')
+   for(let j=0;j<86;j++){
+    const r=24+Math.floor(j*.55),l=w/2-r
+    box(l,-87+j,2*r,1,chief?'#873d34':'#bd8458')
+    for(let q=-3;q<=3;q++){
+     const u=w/2+Math.floor(q*r/4)
+     box(u,-87+j,3,1,chief?'#602835':'#976044');box(u+3,-87+j,1,1,'#daa772')
+    }
+    if(j>=32){
+     const t=Math.round((j-32)*.48)
+     box(w/2-t,-87+j,2*t+1,1,'#291e25')
+     for(const f of [-1,1])box(w/2+t*f,-87+j,3,1,'#e6bc87')
+    }
+   }
+   wood(w/2-31,-93,63,6)
+   for(const d of [-1,1]){wood(w/2+d*32,-51,5,52);lamp(w/2+d*32,-43)}
+   pennant(w/2,-91,chief?'#9e3129':'#566140')
+   txt(w/2,-59,chief?'두령의 거처':'산적 야영지',P,12,true,true)
   }else if(type==='palisade'){
    for(let j=0;j<w;j+=9){const k=rand(9);wood(j,-60+k,9,60-k);for(let i=0;i<6;i++)box(j+4-i,-66+i+k,i*2+1,1,'#9e6939')}
    wood(0,-22,w,6)
+   if(z===32){
+    box(9,-50,w-18,44,'#2d2024')
+    for(const i of [30,67]){disk(i,-27,6,8,'#ca9166');box(i-6,-34,13,5,D);box(i-8,-21,17,14,'#81715e')}
+    for(let i=9;i<w-6;i+=12)wood(i,-53,4,49)
+    txt(w/2,-59,'포로 수용소',P,12,true,true)
+   }
   }else if(type==='coal'||type==='garden'){
    for(let i=0;i<66;i++)disk(7+rand(w-15),-rand(h),7,5,type==='garden'?pick(['#667e37','#93b848']):pick(['#312932','#4c4046']))
    if(type==='coal')rack()
@@ -150,7 +173,7 @@ function castleGate(z){
 function cityGround(z){
  seed=799+z*17
  const rock=z===31,high=z>=30,stoneRoad=[6,9,28,29,20,21,22,23].includes(z)
- const grass=z===1?'#80994b':rock?'#463d52':z===33?'#475638':z===30?'#605c50':z===32?'#774934':z===7?'#894e37':z===26?'#be884c':'#637746'
+ const grass=z===1?'#80994b':rock?'#463d52':z===33?'#475638':z===30?'#605c50':z===32?'#605936':z===7?'#894e37':z===26?'#be884c':'#637746'
  const soil=rock?'#675970':high?'#937352':z===7?'#b97546':'#d1a265'
  box(0,0,W,H,grass)
  for(let i=0;i<500;i++)disk(rand(W),rand(H),rand(28)+3,rand(13)+2,pick(['#1b14241f','#f4df9020']))
@@ -176,7 +199,30 @@ function cityGround(z){
  }
  if(z===6)for(const [a,col] of [[79,'#324747'],[75,'#a8a486'],[70,'#446761'],[66,'#b4a487'],[54,'#918477'],[49,'#aba18c']])disk(406,299,a,Math.floor(a*.48),col)
  if(z===6)for(let i=0;i<8;i++)line(406,299,406+Math.round(Math.sin(i*.785)*67),299+Math.round(Math.cos(i*.785)*32),'#736653')
- if(z===31){
+ if(z===32){
+  for(const [u,v,r] of [[152,224,119],[370,318,127],[640,205,148],[203,435,85]]){
+   for(let i=0;i<1500;i++){
+    const a=rand(628)/100,l=rand(r)
+    disk(u+Math.round(Math.sin(a)*l),v+Math.round(Math.cos(a)*l*.67),6,3,pick(['#946945','#956746','#916845']))
+   }
+  }
+  for(let x=60;x<740;x+=4){
+   const y=285+Math.round(Math.sin(x/53)*10)
+   for(let d of [-1,1]){box(x,y+18*d,4,3,'#765032');box(x,y+18*d+3,4,1,'#d29d66')}
+  }
+  speck(0,0,W,H,32000,['#ffe29830','#2d1f261c'])
+  for(let x=58;x<800;x+=11){
+   if(x>362&&x<443)continue
+   wood(x,53+rand(7),10,35)
+  }
+  for(const x of [51,112]){wood(x,245,12,67);pennant(x+5,243,'#913a27')}
+  wood(44,238,86,12);txt(87,248,'산채 입구',P,11,true,true)
+  for(let i=0;i<9;i++)prop(z,275+i%3*23,111+Math.floor(i/3)*16,()=>i%2?crate(0,0):sack(0,0))
+  prop(z,289,144,()=>txt(0,-40,'약탈품 창고',P,11,true,true))
+  prop(z,148,414,()=>{watch(-39,0,80,'궁수 초소');pennant(22,-55,'#8c3325')})
+  prop(z,737,130,()=>{wood(-21,-19,42,18);bevel(-21,-28,42,12,'#853834',G,B);box(-3,-18,7,8,G)})
+  for(let j=0;j<16;j++)reed(690+rand(81),117+rand(28))
+ }else if(z===31){
   mine()
  }else if(z===1){
   for(let j=0;j<6;j++)for(let i=0;i<34;i++){

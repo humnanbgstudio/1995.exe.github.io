@@ -1,4 +1,4 @@
-let bagPage=0,logFilter=0,flights=[],lastPress=0
+let logFilter=0,flights=[]
 function chip(x,y,w,h,label,fn,active=false){
  bevel(x,y,w,h,active?'#813a23':'#49291d',active?'#fff1ae':'#d6a36c',D)
  txt(x+Math.floor(w/2),y+Math.floor(h/2)+5,label,active?'#fff0bf':'#e6bd82',12,true)
@@ -122,7 +122,7 @@ function hotbar(){
   if(pointer.x+10>=x&&pointer.x+10<x+34&&pointer.y>325&&pointer.y<360)bubble(Math.max(70,x),331,i<3&&v==null?['월광술','꽃바람',skills[me.job]][i]:barName(v),G)
  }
  const loot=s.drops.some(d=>Math.abs(d.x-me.x)+Math.abs(d.y-me.y)<=1)
- const cache=me.z===25&&Math.abs(me.x-25)+Math.abs(me.y-5)<=1
+ const cache=me.z===32&&Math.abs(me.x-26)+Math.abs(me.y-4)<=1||me.z===25&&Math.abs(me.x-25)+Math.abs(me.y-5)<=1
  const npc=locals().find(([,x,y])=>Math.abs(x-me.x)+Math.abs(y-me.y)<=2)
  const enemy=s.mobs.some(m=>Math.abs(m.x-me.x)+Math.abs(m.y-me.y)===1)
  chip(362,342,67,32,loot?'줍기 ,':cache?'상자 F':npc?'대화 F':enemy?'공격 A':!me.job&&me.lv>=5?'전직 J':'지도 M',()=>key(loot?'Comma':cache||npc?'KeyF':enemy?'KeyA':!me.job&&me.lv>=5?'KeyJ':'KeyM'),true)
@@ -174,6 +174,14 @@ function weaponTitle(p){
 }
 function objective(){
  if(me.death)return ['혼령 · 일행을 기다리세요','T 귀환  U 부적',0]
+ const chief=me.z===32&&s.mobs.find(m=>m.role==='두령')
+ if(chief&&Math.abs(me.x-chief.x)+Math.abs(me.y-chief.y)<=9)return [
+  mobName(chief)+'  '+Math.ceil(chief.hp*100/chief.maxhp)+'%',
+  chief.targetTiles?.length?chief.pattern+' · 붉은 칸 밖으로':chief.phase===2?'호위 궁수부터 처치하세요':'예고된 공격을 피하세요',32]
+ if(me.z===32&&!chief)return ['산채두령 격파 · 인장 '+me.stamps+'개',me.stamps&&!me.campCache?'북동쪽 보물함 · F':'마을에서 망토 교환 · Q',32]
+ if(me.z===32)return ['산채두령 · 인장 '+me.stamps+'개','예고된 붉은 칸을 피하세요',32]
+ if(me.z===31)return ['폐은광 · 은광석 '+me.bag[21]+'개','갱도박쥐의 독화살 주의',31]
+ if(me.lv>=25&&me.job)return ['산채 토벌 · 인장 '+me.stamps+'/5','마을에서 망토 교환 · Q',32]
  if(!me.quest)return me.shard>=3?['주모 연화에게 전달','저문나루 · F 대화',0]:['달조각 '+me.shard+'/3 · 창고 쥐굴','쥐 사냥 → 옆에서 , 줍기',13]
  if(me.lv<5)return ['5성까지 사냥','들쥐 · 창고 쥐굴',13]
  if(!me.job)return ['사문 선택 · J','마을에서 전직하세요',0]
@@ -188,7 +196,7 @@ function objective(){
 }
 function mission(){
  const [a,b,z]=objective()
- menu('의뢰와 길잡이',[a,b],[[!me.job&&me.lv>=5?'전직 J':'길 안내',()=>!me.job&&me.lv>=5?key('KeyJ'):guideToZone(z)],['지도',()=>atlas()],['수련 일지',journey]])
+ menu('의뢰와 길잡이',[a,b,'두령의 인장 '+me.stamps+'개 · 마을에서 교환'],[[!me.job&&me.lv>=5?'전직 J':'길 안내',()=>!me.job&&me.lv>=5?key('KeyJ'):guideToZone(z)],['지도',()=>atlas()],['수련 일지',journey],['인장 5개 → 산채두령망토',()=>kitAction('stamp')]])
 }
 function radar(){
  const u=x=>me.z?455+x*6:460+x*11,v=y=>me.z?89+y*4:94+y*5
@@ -235,20 +243,16 @@ function hud(){
  button(441,167,194,47,mission)
  ;['가방 I','장비 S','기술 K','여정 Q'].forEach((t,i)=>chip(441+i*49,216,48,22,t,()=>{tab=[1,0,4,5][i];if(i<2)cabinet(tab)},tab===[1,0,4,5][i]))
  bevel(441,239,194,204,'#d6c393','#fae2a8','#89592e')
- if(tab===1){
-  const items=[...pack(me)],pages=Math.ceil(items.length/20);bagPage=Math.min(bagPage,pages-1)
-  for(let i=0;i<20;i++){
-   const x=446+37*(i%5),y=244+36*Math.floor(i/5)
-   bevel(x,y,35,34,'#bc9f70','#836136','#fbdfa3')
-   const row=items[i+bagPage*20]
-   if(!row)continue
-   const [n,num]=row;icon(n,x+17,y+15)
-   if(num>1)txt(x+17,y+32,String(num),P,10,true,true)
-   button(x,y,35,34,()=>{lastPress=performance.now();itemDetail(n)})
-   if(pointer.x+10>=x&&pointer.x+10<x+35&&pointer.y+15>=y&&pointer.y+15<y+34)txt(534,402,n,B,12,true)
-  }
-  chip(448,414,90,22,'다음 '+(bagPage+1)+'/'+pages,()=>bagPage=(bagPage+1)%pages)
-  chip(540,414,88,22,showNames?'이름 끄기':'이름 보기',()=>showNames=!showNames)
+ if(tab===1||tab===0){
+  txt(450,262,'공격 '+me.power+'   방어 '+me.armor+'   약초 '+me.pot,B,12)
+  txt(450,285,'마법 '+me.magic+'   회복 +'+me.healing+'   '+me.coin+'냥',B,12)
+  txt(450,312,'장비 '+me.kit.length+'/32    인장 '+me.stamps+'개',B,12)
+  const ally=s.party.find(p=>p.id!==me.id)
+  if(ally)txt(450,340,ally.name+'  '+ally.hp+'/'+ally.maxHP+' · '+ally.mp+' MP',B,12)
+  else txt(450,340,'G 일행  ·  F 대화  ·  E 약초',B,12)
+  chip(448,354,179,26,'장비 S  ·  가방 I',()=>cabinet(tab))
+  chip(448,384,179,25,'무기 들기 · 내리기 W',()=>key('KeyW'))
+  chip(448,413,179,24,showNames?'이름 끄기':'이름 보기',()=>showNames=!showNames)
  }else if(tab===4){
   if(!me.job)chip(452,259,170,28,'5성 전직 · J',()=>key('KeyJ'))
   skillIds().slice(0,7).forEach((id,i)=>{
@@ -256,20 +260,6 @@ function hud(){
    chip(446,243+i*23,184,21,r.name+' · '+(has?'배움':!r.active?'계보':r.check.every(x=>x[1])?'지금 가능':r.lv>me.lv?r.lv+'성 필요':'조건 확인'),()=>detailSkill(id),has)
   })
   if(me.job)chip(446,410,184,25,'사부와 기술 목록',()=>school())
- }else if(tab===0){
-  txt(450,259,'공격 '+me.power+(me.blade&&me.armed?' (+'+me.blade*3+')':'')+'  방어 '+me.armor,B)
-  if(me.wear.some(Boolean)){
-   gearRows(0).slice(0,4).forEach((v,i)=>{
-    const r=city.gear[v?.key],y=268+i*32
-    if(r)icon(r.name,463,y+14)
-    chip(480,y,150,28,city.parts[i]+' · '+(r?r.name+(v.plus?' +'+v.plus:''):'—'),()=>cabinet(0,i))
-   })
-  }else me.slots.forEach((v,i)=>{
-   const n=!i?weaponTitle(me):v?itemNames[v]:i===1?(me.gear&1?'토끼털 조끼':['평민복','중갑','경갑','도포','약포'][me.job]):'없음',y=269+39*i
-   if(i?v:me.armed)icon(v?itemNames[v]:'목검',464,y+17)
-   chip(482,y,146,31,['무기 X','갑옷 Z','머리 R'][i]+' · '+n,()=>v?itemDetail(itemNames[v]):key(['KeyX','KeyZ','KeyR'][i]))
-  })
-  chip(448,400,179,28,'무기 들기 · 내리기 W',()=>key('KeyW'))
  }else{
   const next=path[0]?.[2],target=goal
   const near=guideHost()
@@ -297,7 +287,7 @@ function hud(){
  flights=flights.filter(e=>now-e.at<300)
  for(const e of flights){const f=(now-e.at)/300;icon(e.name,e.x+(519-e.x)*f,e.y+(266-e.y)*f-Math.round(40*Math.sin(Math.PI*f)))}
 }
-function helpMenu(){menu('조작 안내',['바닥 클릭 · 걷기 / 적 클릭 · 접근 공격','A 검 · 1 월광술 · 2 꽃바람 · 3 비기','F 대화 · 쉼표 줍기 · E 약초','I 가방 · S 장비 · K 기술 · J 전직','M 지도 · Q 의뢰 · F3 시점 · Alt 이름','방향키 이동 · Shift 회전 · Esc 정지','Enter 대화 · G 파티 · Shift+G 탈퇴'],[['지도',()=>atlas()],['닫기',()=>{}]])}
+function helpMenu(){menu('조작 안내',['바닥 클릭 · 걷기 / 적 클릭 · 접근 공격','A 검 · 1 월광술 · 2 꽃바람 · 3 비기','F 대화 · 쉼표 줍기 · E 약초','I 가방 · S 장비 · K 기술 · J 전직','Q 의뢰 · C 제작 · Shift+P 약 · Esc 닫기','M 지도 · Q 의뢰 · F3 시점 · Alt 이름','방향키 이동 · Shift 회전 · Esc 정지','Enter 대화 · G 파티 · Shift+G 탈퇴'],[['지도',()=>atlas()],['닫기',()=>{}]])}
 function settings(){menu('설정',[],[[muted?'소리 켜기':'소리 끄기',()=>key('KeyN')],['화면 시점 F3 · '+cameraNames[cameraMode],cycleCamera],[me.quest?'자동 줍기 · '+(me.autoLoot?'켬':'끔'):'자동 줍기 · 의뢰 후',()=>send('autoLoot')],['아이템 이름',()=>showNames=!showNames],['표정 Shift + 4~8',()=>{}],['로그아웃',logout]])}
 
 // The overview and exported diagram share the actual two-way gate graph.

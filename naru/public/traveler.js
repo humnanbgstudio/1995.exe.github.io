@@ -309,7 +309,7 @@ function draw(x,y,f,m={},parts=[]){
       stick(X,top+5,X+e*6,top,hue)
       if(blade>=5)stick(X+e*6,top,X+e*5,top-6,G)
      }
-     oval(X,top,blade<3?3:4,blade%2?4:5,hue,P)
+     oval(X,top,blade===6?2:3,blade===6?3:4,hue,P)
      if(blade===6)box(X-1,top-8,3,3,G)
     }
    }else if(!job&&m.slot===8)band(X,Y-2,4,[ink,'#562e20','#945633','#de9a5a'])
@@ -329,7 +329,13 @@ function draw(x,y,f,m={},parts=[]){
     if(off===3)for(const side of [-1,1])stick(X+side*6,Y-6,X+side*9,Y-11,G)
    }
    if(job===3){oval(X,Y-4,3+off,4+off,'#7854a2',G);box(X-1,Y-6,3,3,P)}
-   if(job===4){bevel(X-off-2,Y-12,5+2*off,12,off===3?'#387162':P,G,D);for(let j=0;j<off;j++)box(X-2,Y-10+j*3,5,1,off===3?P:'#9e3020')}
+   if(job===4&&off===3){
+    bevel(X-6,Y-13,12,15,'#235448','#afc295',D)
+    for(let i=0;i<3;i++)box(X-4,Y-2+i,9,1,i===1?'#a78b62':P)
+    box(X-5,Y-12,2,10,'#bd9f63');box(X,Y-11,3,7,P)
+    for(let i=0;i<3;i++)dot(X+1,Y-10+i*2,B)
+    box(X-6,Y-6,12,1,'#b94432');box(X-5,Y-7,3,3,'#ee6240')
+   }else if(job===4){bevel(X-off-2,Y-12,5+2*off,12,off===3?'#387162':P,G,D);for(let j=0;j<off;j++)box(X-2,Y-10+j*3,5,1,off===3?P:'#9e3020')}
   }
   if(i&&job===4&&m.casting){box(X-2,Y-11,5,10,P);line(X,Y-10,X,Y-4,'#a03732');box(X-1,Y-8,3,1,B)}
   band(X,Y,2,[ink,heads.a,heads.f,heads.l]);band(X,Y+1,2,[ink,heads.a,heads.s,heads.f])
@@ -396,12 +402,14 @@ function draw(x,y,f,m={},parts=[]){
   for(const e of [-1,1]){
    line(n+e*span,b+2,u+e*(span-2),belt,edge)
    if(coat>=2){
-    for(let k=0;k<coat;k++)bevel(n+e*(span+1)-3,b+1+k*2,7,3,accent,edge,ink)
+    for(let k=0;k<(job===2?1:coat);k++)bevel(n+e*(span+1)-3,b+1+k*2,7,3,accent,edge,ink)
     line(u+e*span,belt+2,u+e*(span+3),v+(job>=3?9:4),edge)
    }
    if(coat===3){
     const end=u+e*(w+2)
-    for(let k=0;k<4;k++)bevel(end-2,belt+k*3,5,4,accent,edge,ink)
+    if(job===2)line(u+e*w,belt+1,end-dx*5,belt+9,'#414d72')
+    else for(let k=0;k<(job===1?5:4);k++)bevel(end-2,belt+k*3,5,4,accent,edge,ink)
+    if(job===1)bevel(n+e*(span+3)-4,b,9,4,'#923835','#e7a751',ink)
     line(n+e*3,b+2,u,belt-2,G)
    }
   }
