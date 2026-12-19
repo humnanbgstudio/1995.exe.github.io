@@ -32,7 +32,8 @@ def act(a,**kw):return w.act('a',dict(a=a,**kw),1000)
 act('quest')
 assert p['coin']==130 and p['quest']
 act('quest')
-assert p['coin']==130 and p['shard']==0
+assert p['coin']==130 and p['shard']==0 and not p['autoLoot']
+act('autoLoot')
 p.update(z=1,x=13,y=7)
 for m in w.mobs:m.update(next=1200)
 m=w.mobs[3]

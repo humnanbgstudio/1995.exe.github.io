@@ -27,11 +27,11 @@ function streetTree(z,x,y,red){
 let city,walkable,goal=null,routeWalk=null,showNames=false,altNames=false,cam=[0,0],mini=true,foldParty=false
 const teacherHome=[10,12,11,0,9,9]
 function setupCity(data){
- foreground.clear()
+ foreground.clear();maps[0]=streets(0)
  city=data
  zones.splice(0,zones.length,...data.names)
  walkable=data.walk.map(row=>new Set(row.map(([x,y])=>100*x+y)))
- for(let z=6;z<zones.length;z++)maps[z]=district(z)
+ maps.length=6 // Build and cache each district on first entry.
 }
 function district(z){
  foreground.set(z,[])
@@ -52,6 +52,8 @@ function district(z){
  }
  return layer(W,H,()=>{
   seed=z*879
+  if(z>=24)return undercroft(z)
+  if(z===13)return grainStore(z)
   const room=[10,11,12].includes(z),cave=[13,14].includes(z)
   box(0,0,W,H,room?'#281b22':cave?'#433437':'#b28a58')
   if(room){
@@ -62,6 +64,7 @@ function district(z){
     for(let j=120;j<182;j+=9)box(x+3,j,24,2,B)
    }
    for(const x of [216,578]){wood(x,107,14,333);lamp(x+6,180);lamp(x+6,355)}
+   streets(z)
    for(let x=279;x<504;x+=25)wood(x,245,26,19)
    for(let j=0;j<6;j++)jar(254+j%2*15,230+28*Math.floor(j/2),7)
    for(let i=0;i<8;i++)icon(z===11?i%2?'철광석':'철검':z===12?medicine[i%6]:'고기',290+i*28,250)
@@ -101,6 +104,7 @@ function district(z){
    for(let x of [312,496])for(let y of [269,330,413])lamp(x,y)
    return
   }
+  streets(z)
   if(z===6){
    for(const side of [-1,1]){
     for(let i=0;i<4;i++){
@@ -159,10 +163,13 @@ function guideToZone(z){
  if(city.minimum[z]>me.lv){dialog=null;add(zones[z]+' · '+city.minimum[z]+'성부터 입장할 수 있습니다.','#7b2010');return}
  goal=z;tab=5;dialog=null;add(zones[z]+' · 금빛 출구를 따라가세요.')}
 function exits(){
- const mark=route(me.z,goal??objective()[2])[0]
+ const mark=route(me.z,goal)[0]
  for(const r of city.roads[me.z]){
   const [i,j,z]=r,[x,raw]=pos({x:i,y:j}),y=me.z?raw:Math.min(raw,318)
   const edge=me.z?W:420,mid=Math.min(edge-52,Math.max(52,x+(!me.z&&z===10?-62:0)+(i===me.x&&j>me.y&&j-me.y<=2?65:0))),hot=r===mark
+  if(Math.abs(i-me.x)+Math.abs(j-me.y)>3){
+   txt(x,y+2,hot?'◆':'◇',hot?G:P,11,true,true);continue
+  }
   const color=hot?'#ffdf69':P
   shade(x,y,13,5);txt(x,y+2,hot?'◆':i<2?'◀':j<=4?'▲':j>=12?'▼':'▶',color,14,true,true)
   const text=(hot?'◆ ':'')+zones[z],w=text.length*12+10
@@ -199,6 +206,7 @@ function tapField(x,y){
  const u=x-10+cam[0],v=y-15+cam[1]
  const door=city.roads[me.z].find(([i,j])=>Math.abs(u-14-i*28)<42&&Math.abs(v-(me.z?j*27:Math.min(296,j*27))+2)<14)
  const monster=s.mobs.find(m=>Math.abs(u-14-m.x*28)<15&&Math.abs(v-m.y*27)<23)
+ if(monster)focusId=monster.id
  if(monster)return walkTo(monster.x,monster.y,()=>{
   if(!s.mobs.some(m=>m.id===monster.id))return
   const face=dirs.findIndex((_,i)=>me.x+[0,-1,1,0][i]===monster.x&&me.y+[1,0,0,-1][i]===monster.y)
@@ -210,7 +218,7 @@ function tapField(x,y){
 
 // Travel one stretch at a time. A new directional input immediately cancels it.
 function nextRoad(){
- const target=goal??objective()[2]
+ const target=goal
  const first=route(me.z,target)[0]
  if(first)return walkTo(first[0],first[1])
  const host=guideHost()

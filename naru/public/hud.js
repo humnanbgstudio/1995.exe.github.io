@@ -37,7 +37,11 @@ function floorLoot(left,top){
   })
   if(rows.length>3)txt(x+19,y-15,'외 '+(rows.length-3),G,11,false,true)
   if(showNames||altNames)txt(x,y-25,rows.slice(0,3).map(([n])=>n).join('·'),P,11,true,true)
-  if(hot)hover=[Math.min(309,Math.max(111,a)),b-22,'내 것 · '+rows.map(([n,q])=>n+' '+q).join(' ').slice(0,24)]
+  if(hot)hover=[Math.min(342,Math.max(78,a)),b+18,rows.map(([n])=>n).join(' · ').slice(0,15)]
+  else if(!altNames&&!showNames&&Math.abs(d.x-me.x)+Math.abs(d.y-me.y)<=1){
+   const rare=rows.find(([n])=>catalog.get(canon(n))?.type==='장비')
+   txt(x,y+13,rare?.[0]||rows.find(([n])=>n!=='엽전')?.[0]||'엽전',rare?G:P,10,true,true)
+  }
   button(a-13,b-5,46,30,()=>lootList(d))
  }
  return hover
@@ -57,7 +61,7 @@ function changes(old){
   const i=me.arts.at(-1)
   menu(me.school[i===10?5:i].name+' 습득',['단축바에 등록해 바로 사용하세요.'],[['빈칸에 등록',()=>bind(i)],['다음에',()=>{}]])
  }
- if(goal===13&&me.shard>=3)goal=0
+ if(goal===13&&me.shard>=3)goal=null
  if(me.quest&&goal===0&&me.z===0)goal=null
  if(goal===17&&me.bag[14]>=2)goal=teacherHome[masters[me.job]]
 }
@@ -108,9 +112,10 @@ function hotbar(){
   if(pointer.x+10>=x&&pointer.x+10<x+34&&pointer.y>325&&pointer.y<360)bubble(Math.max(70,x),331,i<3?['월광술','꽃바람',skills[me.job]][i]:barName(v),G)
  }
  const loot=s.drops.some(d=>Math.abs(d.x-me.x)+Math.abs(d.y-me.y)<=1)
+ const cache=me.z===25&&Math.abs(me.x-25)+Math.abs(me.y-5)<=1
  const npc=locals().find(([,x,y])=>Math.abs(x-me.x)+Math.abs(y-me.y)<=2)
  const enemy=s.mobs.some(m=>Math.abs(m.x-me.x)+Math.abs(m.y-me.y)===1)
- chip(362,342,67,32,loot?'줍기 ,':npc?'대화 F':enemy?'공격 A':!me.job&&me.lv>=3?'전직 J':'지도 M',()=>key(loot?'Comma':npc?'KeyF':enemy?'KeyA':!me.job&&me.lv>=3?'KeyJ':'KeyM'),true)
+ chip(362,342,67,32,loot?'줍기 ,':cache?'상자 F':npc?'대화 F':enemy?'공격 A':!me.job&&me.lv>=3?'전직 J':'지도 M',()=>key(loot?'Comma':cache||npc?'KeyF':enemy?'KeyA':!me.job&&me.lv>=3?'KeyJ':'KeyM'),true)
 }
 function itemDetail(n){
  const item=catalog.get(n),i=itemNames.indexOf(n),k=medicine.indexOf(n)
@@ -143,11 +148,11 @@ function detailSkill(i,learn=false){
 function locals(){return city.residents[me.z]||[]}
 function atlas(page=-1){
  if(page===-1){held='';routeWalk=null;dialog={chart:true,opts:[]};return}
- const order=[6,13,10,11,12,9,17,0,7,8,14,15,20,21,22,23,1,2,3,4,5,16,18,19]
+ const order=[6,13,10,11,12,9,17,0,7,8,14,15,20,21,22,23,1,2,3,4,5,16,18,19,24,25]
  const path=route(me.z,goal)
- menu('저문성 지도  '+(page+1)+' / 3',[zones[me.z]+'  '+(path.length?'→ '+path.slice(0,3).map(r=>zones[r[2]]).join(' → '):'현재 위치'), '목적지를 고르면 다음 출구를 표시합니다.'],[
+ menu('저문성 지도  '+(page+1)+' / 4',[zones[me.z]+'  '+(path.length?'→ '+path.slice(0,3).map(r=>zones[r[2]]).join(' → '):'현재 위치'), '목적지를 고르면 다음 출구를 표시합니다.'],[
  ...order.slice(page*8,page*8+8).map(z=>[zones[z]+'  '+city.minimum[z]+'성 '+({6:'게시판',13:'들쥐 · 달조각',10:'주모',11:'철위 사부',12:'약선 사부',9:'화령 · 비연',17:'갈대심',0:'주모 연화'}[z]||''),()=>guideToZone(z)]),
- ['다음 지역',()=>atlas((page+1)%3)]])
+ ['다음 지역',()=>atlas((page+1)%4)]])
 }
 function objective(){
  if(me.death)return ['혼령 · 일행을 기다리세요','T 귀환  U 부적',0]
@@ -195,12 +200,12 @@ function hud(){
  chip(570,65,65,18,'지도 M',()=>atlas(),true)
  if(mini)radar()
  else txt(535,129,'지명 클릭 · 펼치기',P,12,true)
- const [a,b,destination]=objective(),path=route(me.z,goal??destination)
+ const [a,b,destination]=objective(),path=route(me.z,goal)
  bevel(441,167,194,47,'#e1cf9e',G,D)
  txt(449,185,a,'#762f1a')
  txt(449,203,b,B,11)
  button(441,167,194,47,mission)
- ;['가방 I','장비 S','기술 K','여정 Q'].forEach((t,i)=>chip(441+i*49,216,48,22,t,()=>{tab=[1,0,4,5][i];if(i===3)goal=destination},tab===[1,0,4,5][i]))
+ ;['가방 I','장비 S','기술 K','여정 Q'].forEach((t,i)=>chip(441+i*49,216,48,22,t,()=>{tab=[1,0,4,5][i]},tab===[1,0,4,5][i]))
  bevel(441,239,194,204,'#d6c393','#fae2a8','#89592e')
  if(tab===1){
   const items=[...pack(me)],pages=Math.ceil(items.length/20);bagPage=Math.min(bagPage,pages-1)
@@ -232,8 +237,14 @@ function hud(){
   })
   chip(448,400,179,28,'무기 들기 · 내리기 W',()=>key('KeyW'))
  }else{
-  const next=path[0]?.[2],target=goal??destination
+  const next=path[0]?.[2],target=goal
   const near=guideHost()
+  if(target==null){
+   txt(452,269,'지금 머무는 곳',B)
+   txt(452,294,zones[me.z],'#743423',16)
+   chip(451,321,174,26,'목적지 선택 · 지도 M',()=>atlas())
+   chip(451,353,174,26,'의뢰 길 안내',()=>guideToZone(destination))
+  }else{
   txt(452,261,'◆  '+(next!=null?'저문성 길잡이':zones[target]+' 도착'),'#663322',13)
   txt(452,282,next!=null?'목적지 · '+zones[target]:near?'가까이 가서 F 대화':s.mobs.length?'적 클릭 · 쉼표로 줍기':'M 지도에서 목적지 선택',B)
   chip(451,292,174,28,routeWalk?'걷는 중 · 멈추기':next!=null?'▶ '+zones[next]+'까지 걷기':near?'▶ '+s.npcs[near[0]][2]+' 만나기':s.mobs.length?'사냥 방법 보기':'지도 열기',()=>{
@@ -241,10 +252,8 @@ function hud(){
    if(next==null&&!near&&s.mobs.length)return helpMenu()
    nextRoad()
   },true)
-  box(451,330,173,1,'#aa8555')
-  txt(452,349,'방향키 이동   F 대화',B)
-  txt(452,369,'A 검격   E 약초 '+me.pot+'개',B)
-  txt(452,389,'Enter 말하기   G 파티',B)
+  chip(451,334,174,26,'안내 끝내기',()=>{goal=null;routeWalk=null;nextTile=null})
+  }
   chip(450,402,85,28,'의뢰 Q',mission)
   chip(538,402,86,28,me.lv>=3&&!me.job?'전직 J':'사냥 도감',()=>key(me.lv>=3&&!me.job?'KeyJ':'KeyB'))
  }
@@ -254,15 +263,15 @@ function hud(){
  flights=flights.filter(e=>now-e.at<300)
  for(const e of flights){const f=(now-e.at)/300;icon(e.name,e.x+(519-e.x)*f,e.y+(266-e.y)*f-Math.round(40*Math.sin(Math.PI*f)))}
 }
-function helpMenu(){menu('조작 안내',['바닥 클릭 · 걷기 / 적 클릭 · 접근 공격','A 검 · 1 월광술 · 2 꽃바람 · 3 비기','F 대화 · 쉼표 줍기 · E 약초','I 가방 · S 장비 · K 기술 · J 전직','M 지도 · Q 의뢰 · F3 시점 · Alt 이름'],[['지도',()=>atlas()],['닫기',()=>{}]])}
-function settings(){menu('설정',[],[[muted?'소리 켜기':'소리 끄기',()=>key('KeyN')],['화면 시점 F3 · '+cameraNames[cameraMode],cycleCamera],['아이템 이름',()=>showNames=!showNames],['표정 Shift + 4~8',()=>{}],['로그아웃',logout]])}
+function helpMenu(){menu('조작 안내',['바닥 클릭 · 걷기 / 적 클릭 · 접근 공격','A 검 · 1 월광술 · 2 꽃바람 · 3 비기','F 대화 · 쉼표 줍기 · E 약초','I 가방 · S 장비 · K 기술 · J 전직','M 지도 · Q 의뢰 · F3 시점 · Alt 이름','방향키 이동 · Shift 회전 · Esc 정지','Enter 대화 · G 파티 · Shift+G 탈퇴'],[['지도',()=>atlas()],['닫기',()=>{}]])}
+function settings(){menu('설정',[],[[muted?'소리 켜기':'소리 끄기',()=>key('KeyN')],['화면 시점 F3 · '+cameraNames[cameraMode],cycleCamera],[me.quest?'자동 줍기 · '+(me.autoLoot?'켬':'끔'):'자동 줍기 · 의뢰 후',()=>send('autoLoot')],['아이템 이름',()=>showNames=!showNames],['표정 Shift + 4~8',()=>{}],['로그아웃',logout]])}
 
 // The overview and exported diagram share the actual two-way gate graph.
-const chartPoints=[[202,202],[386,202],[386,244],[386,286],[38,286],[280,286],[202,148],[123,149],[280,150],[202,92],[126,202],[124,99],[280,196],[53,146],[55,65],[331,92],[48,36],[38,244],[202,286],[278,246],[381,149],[42,193],[202,244],[202,36]]
+const chartPoints=[[202,202],[386,202],[386,244],[386,286],[38,286],[280,286],[202,148],[123,149],[280,150],[202,92],[126,202],[124,99],[280,196],[53,146],[55,65],[331,92],[48,36],[38,244],[202,286],[278,246],[381,149],[42,193],[202,244],[202,36],[120,66],[120,36]]
 function chart(){
  panel(10,18,420,318)
  const current=route(me.z,goal)
- for(let i=0;i<24;i++){
+ for(let i=0;i<chartPoints.length;i++){
   const [x,y]=chartPoints[i]
   for(const edge of city.roads[i]){
    const [a,b]=chartPoints[edge[2]]

@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  with server.lock:
   a,buddy=server.users.values()
   mixed=os.getenv('NARU_MIXED')=='1'
-  buddy['quest']=mixed
+  buddy['quest']=buddy['autoLoot']=mixed
   for m in server.mobs:m.update(next=time.monotonic()+300)
   dog=server.mobs[3]
   dog.update(x=2,y=7,hp=28)

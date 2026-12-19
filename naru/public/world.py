@@ -17,8 +17,8 @@ pond={(x,y) for x in range(6,11) for y in range(9,13) if (x-8)**2+2*(y-10.5)**2<
 stream={(12,y) for y in range(3,18) if y not in (7,8,14)}
 props=[(6,5,'cart'),(8,6,'fence'),(9,6,'fence'),(14,5,'log'),(15,5,'log'),(17,9,'rock'),(5,11,'rock'),(23,14,'cave')]
 blocked=pond|stream|{(x,y) for x,y,_ in props}
-districts='저문나루 달빛들판 달그늘숲 월식굴 깊은물길 가마지기방 종루광장 대장간골목 약초거리 성벽길 저문주막 대장간 약초방 창고쥐굴 지하수로 수련터 북쪽훈련길 갈대여울 숯가마전실 숯가마화로 동문 서문 남문 북문'.split()
-minimum=[1,1,3,5,3,10,1,1,1,1,1,1,1,1,4,1,5,3,10,10,1,1,1,1]
+districts='저문나루 달빛들판 달그늘숲 월식굴 깊은물길 가마지기방 종루광장 대장간골목 약초거리 성벽길 저문주막 대장간 약초방 창고쥐굴 지하수로 수련터 북쪽훈련길 갈대여울 숯가마전실 숯가마화로 동문 서문 남문 북문 창고지하실 쥐소굴'.split()
+minimum=[1,1,3,5,3,10,1,1,1,1,1,1,1,1,4,1,5,3,10,10,1,1,1,1,4,6]
 peace={0,6,7,8,9,10,11,12,20,21,22,23}
 residents={0:[(0,5,5),(3,9,8)],9:[(4,8,9),(5,20,9)],10:[(0,14,8)],11:[(2,14,8)],12:[(1,14,8)]}
 def near_npc(p,i):
@@ -49,10 +49,22 @@ north(18,22);north(19,18)
 link(19,14,17,5,0,7,0,-1,1,0)
 link(1,27,8,2,0,7,-1,0,1,0)
 link(2,27,8,3,0,7,-1,0,1,0)
+link(13,14,16,24,14,3,0,-1,0,1)
+link(24,14,17,25,2,10,0,-1,1,0)
 def path_ok(z,x,y):
+    if z==24:
+        if x in (9,10,18,19) and y not in (6,7,14,15):return False
+        if 12<=x<=16 and 8<=y<=11:return False
+        if x in (4,5,23,24) and y in (9,13):return False
+    if z==25:
+        return (2<=x<=14 and 9<=y<=11 or
+                (x-7)**2+(y-10)**2<=17 or (x-17)**2+(y-10)**2<=36 or
+                20<=x<=24 and y==7 or 23<=x<=26 and 4<=y<=8 or
+                16<=x<=25 and 13<=y<=14 or 22<=x<=26 and 12<=y<=16)
     if z in (10,11,12):return 8<=x<=20 and 7<=y<=15 and not (y==8 and 10<=x<=17)
     if z in (20,21):return 1<=x<=27 and 8<=y<=12 and (not 13<=x<=15 or y==10)
     if z in (22,23):return 12<=x<=16 and 3<=y<=17 and (not 9<=y<=11 or x==14)
+    if z==13 and ((x in (5,6,7,12,13,21,22) and y in (4,5,12,13)) or (x in (15,16,17) and y in (8,9,15))):return False
     if z in (13,14,18,19) and x in (9,19) and y not in (6,10,15):return False
     if z==6 and 12<=x<=16 and 5<=y<=8:return False
     if z in (7,8) and 11<=x<=17 and y<=5:return False
@@ -68,7 +80,7 @@ def clear(z,x,y):
     return not (y<4 or y==12 or (y<6 and (x<4 or x>11)) or (y>8 and (x<3 or x>12)) or (x in (0,14) and y!=7) or (x,y) in [(a,b) for a,b,_ in npcs] or (x in (1,2,3) and y==9) or (x in (10,11) and y==6) or (x==1 and y==6))
 def dist(p,x,y):return abs(p['x']-x)+abs(p['y']-y)
 def save(t,p):
-    store_hero(t,json.dumps({k:p[k] for k in ('name','hp','mp','lv','xp','coin','pot','blade','shard','quest','armed','charge','book','job','bag','gear','owned','slots','design','changes','arts','training','med','bosses','death','grave','potion_at','version','miss','cool','z','x','y','face','bar')}))
+    store_hero(t,json.dumps({k:p[k] for k in ('name','hp','mp','lv','xp','coin','pot','blade','shard','quest','armed','charge','book','job','bag','gear','owned','slots','design','changes','arts','training','med','bosses','death','grave','potion_at','version','miss','cool','z','x','y','face','bar','autoLoot','cacheFound')}))
 def home(p):
     p.update(x=7,y=7,z=0,face=0)
     for x,y in [(7,7),(6,7),(8,6),(9,7),(6,8),(8,8)]:
@@ -79,6 +91,8 @@ def join(t,look,design=None):
     p=json.loads(row) if row else dict(name='나루'+str(random.randrange(100,1000)),hp=60,mp=30,lv=1,xp=0,coin=15,pot=4,blade=0,shard=0,quest=False,armed=True)
     if not row and design and design.get('name'):p['name']=design['name']
     p.setdefault('design',{k:v for k,v in (design or {}).items() if k in ('body','hair','face','skin','ink','cloth')})
+    p.setdefault('autoLoot',bool(p['quest']))
+    p.setdefault('cacheFound',False)
     p.setdefault('owned',[])
     p.setdefault('slots',[0,0,0])
     p['look']=look
@@ -98,6 +112,9 @@ def join(t,look,design=None):
     while any(q['name']==p['name'] for q in users.values()):
         p['name']='나루'+str(random.randrange(100,10000))
     p.update(leader=None,invite=None,earned=0,skill=0,pose='',posed=0,bloom=0,id=secrets.token_hex(4),last=0,atk=0,move=0,hit=0,msg=0,spell=False,regen=time.monotonic())
+    # A v0.70 character can be standing inside a new stack of grain.
+    if p.get('z')==13 and not clear(13,p.get('x',0),p.get('y',0)):
+        p.update(x=2,y=10)
     if not (p.get('z') in range(len(roads)) and 'x' in p and 'y' in p and clear(p['z'],p['x'],p['y']) and not doorway(p['z'],p['x'],p['y'])):
         home(p)
     p.setdefault('face',0)
@@ -124,8 +141,18 @@ def spawn(i):
         x,y=[(4,10),(7,6),(7,14),(12,10),(16,7),(23,10),(24,15),(21,5)][(i-70)%8]
     hp=[14,32,38,11,168,30,54,62,78,285,96,50,390][k]+(12 if z==3 and k==2 else 0)
     lv=[1,3+j%3,5+j%3,2,8,3,4,3+j%5,6+j%4,9,10+j%7,14+j%5,19][k]
-    return dict(lv=lv,id=i,z=z,x=x,y=y,sx=x,sy=y,k=k,hp=hp,maxhp=hp,next=0,hit=0,face=1,attack=0,warn=None,pulse=0)
-extra=[(z,k,lv) for z,kinds,lv in [(13,[3],2),(14,[3,2],5),(15,[0,3],1),(16,[5,6],6),(17,[7,8],4),(18,[10],10),(19,[10],14)] for k in (kinds*8)[:8]]
+    if z==13 and x==21:x=23
+    if z==24 and x==12:x=11
+    rat=''
+    if z==13:rat='새끼들쥐' if (i-70)%8 in (0,1,2) else '들쥐'
+    if z in (24,25):
+        slot=(i-70)%8
+        if z==25:
+            x,y=[(6,10),(8,8),(12,10),(15,13),(17,7),(18,11),(24,14),(19,9)][slot]
+        rat=('들쥐' if slot%2==0 else '회색쥐') if z==24 else ('거대쥐' if slot==7 else '붉은쥐')
+        hp,lv={'들쥐':(11,3),'회색쥐':(32,5),'붉은쥐':(44,7),'거대쥐':(168,9)}[rat]
+    return dict(rat=rat,lv=lv,id=i,z=z,x=x,y=y,sx=x,sy=y,k=k,hp=hp,maxhp=hp,next=0,hit=0,face=1,attack=0,warn=None,pulse=0)
+extra=[(z,k,lv) for z,kinds,lv in [(13,[3],2),(14,[3,2],5),(15,[0,3],1),(16,[5,6],6),(17,[7,8],4),(18,[10],10),(19,[10],14),(24,[3],4),(25,[3],6)] for k in (kinds*8)[:8]]
 mobs=[spawn(i) for i in range(70+len(extra))]
 def free(m,x,y):
     z=m['z']
@@ -189,8 +216,8 @@ def stats(p):
 def collect(p,item):
     if item and item not in p['owned']:p['owned'].append(item)
 
-materials='토끼털 여우실 밤날개 낡은가죽 월식핵 송곳니 질긴가죽 고기 단단한가죽 철광석 석탄 물비늘 숯불 부활부적 갈대심 먹빛숯'.split()
-prices=[2,5,6,3,80,4,7,5,10,25,14,8,10,0,6,10]
+materials='토끼털 여우실 밤날개 낡은가죽 월식핵 송곳니 질긴가죽 고기 단단한가죽 철광석 석탄 물비늘 숯불 부활부적 갈대심 먹빛숯 쥐꼬리 회색가죽 붉은송곳니 거대쥐가죽'.split()
+prices=[2,5,6,3,80,4,7,5,10,25,14,8,10,0,6,10,2,5,6,15]
 # Independent basis-point rolls. Always give the original quest fragment and 5 coins.
 loot=[
  [('토끼털',6000),('약초',1200),('수련복',150)],
@@ -407,6 +434,13 @@ def tick(now):
             if m['k']!=4 and 1<n<=10 and random.random()<.38:
                 f=random.randrange(4)
                 dx,dy=directions[f];x=m['x']+dx;y=m['y']+dy
+                if m['z']==13:
+                    # Prefer an unoccupied step beside grain stacks and walls.
+                    choices=[(j,m['x']+a,m['y']+b) for j,(a,b) in enumerate(directions)
+                             if free(m,m['x']+a,m['y']+b)]
+                    if choices:
+                        f,x,y=max(random.sample(choices,len(choices)),key=lambda r:
+                                  sum(not clear(13,r[1]+a,r[2]+b) for a,b in directions))
                 if free(m,x,y):
                     m.update(x=x,y=y,face=f)
             m['next']=now+1.2+random.random()
@@ -440,6 +474,12 @@ def strike(p,m,dmg,now):
               (not q['death'] or m['k'] in (4,9,12)) and now-q.get('credit',-100)<=20 and dist(q,m['x'],m['y'])<=10]
     for token,q in eligible:
         k=m['k'];goods=winnings(k)
+        rat=m.get('rat')
+        if rat=='거대쥐':
+            goods.append('거대쥐가죽')
+            if random.random()<.1:goods.append('수련복')
+        elif rat in ('들쥐','회색쥐','붉은쥐') and random.random()<.25:
+            goods.append({'들쥐':'쥐꼬리','회색쥐':'회색가죽','붉은쥐':'붉은송곳니'}[rat])
         if m['z'] in (4,5,17,18,19):
             idx=int(m['z'] in (5,18,19))
             qty=3 if k in (9,12) else int(k in (8,11) or q['miss'][idx]>=5 or random.random()<.2)
@@ -449,7 +489,7 @@ def strike(p,m,dmg,now):
         if k in (4,9,12) and k not in q['bosses']:q['bosses'].append(k)
         if k<3:q['book'] |= 1<<k
         if not q['quest'] and q['shard']+sum('달조각' in e['goods'] for e in drops if e['owner']==q['id'])<3:goods.append('달조각')
-        if q['quest']:grant(q,goods);q['coin']+=money
+        if q['quest'] and q['autoLoot']:grant(q,goods);q['coin']+=money
         else:drops.append(dict(z=m['z'],owner=q['id'],money=money,goods=goods,item=next((equipment_names.index(n) for n in goods if n in equipment_names),0),x=m['x'],y=m['y'],until=now+80))
         grow(q,amount);q['earned']+=amount
         if q is not p:save(token,q)
@@ -585,6 +625,14 @@ def act(t,d,now):
         if a=='charm' and p['bag'][13]:
             p['bag'][13]-=1;revive(t,p,now,'charm');return '부활부적 사용'
         if a not in ('chat','sync','join','step','turn','leave',''):return '혼령 · T 귀환 / U 부적 / 일행 부활 대기'
+    if a=='autoLoot':
+        if not p['quest']:return '달조각 의뢰 완료 후 설정할 수 있습니다.'
+        p['autoLoot']=not p['autoLoot'];save(t,p)
+        return '자동 줍기 '+('켬' if p['autoLoot'] else '끔')
+    if a=='cache' and p['z']==25 and dist(p,25,5)<=1:
+        if p['cacheFound']:return '빈 보물함입니다.'
+        if any(m.get('rat')=='거대쥐' and m['hp'] for m in mobs):return '거대쥐가 보물함을 지킵니다.'
+        p['cacheFound']=True;p['pot']+=3;save(t,p);return '숨은 보물함 · 약초 3개 획득'
     if a=='aid':
         if not p['job'] or not near_npc(p,masters[p['job']]):return '사부를 찾아가세요.'
         if p['coin']>=5 or p['pot']>=5:return '약값이 부족할 때 다시 오세요.'
@@ -668,7 +716,7 @@ def act(t,d,now):
                 p['charge']=min(3,p['charge']+1)
                 defeated=strike(p,m,dmg,now)
                 save(t,p)
-                if defeated:return '사냥 성공!  '+('전리품 자동 획득' if p['quest'] else '[,] 전리품 줍기')
+                if defeated:return '사냥 성공!  '+('전리품 자동 획득' if p['quest'] and p['autoLoot'] else '[,] 전리품 줍기')
                 break
     if a=='bloom':
         if not p['z']:return '꽃바람은 사냥터에서 쓸 수 있어요.'
@@ -724,7 +772,7 @@ def act(t,d,now):
             if p['coin']<cost:return '엽전이 부족합니다.'
             if a=='blade' and p['blade']>=3:return '가장 좋은 검입니다.'
             p['coin']-=cost;p['blade']+=1
-        save(t,p);return {'quest':'의뢰 완료! 30냥 · 전리품 자동 줍기 활성화','rest':'체력과 마력을 회복했습니다.','blade':'검을 강화했습니다.','buy':'약초를 구입했습니다.'}[a]
+        save(t,p);return {'quest':'의뢰 완료! 30냥 · 설정에서 자동 줍기 선택','rest':'체력과 마력을 회복했습니다.','blade':'검을 강화했습니다.','buy':'약초를 구입했습니다.'}[a]
     return ''
 def view(p,now):
     return {k:p[k] for k in ('x','y','lv','face','look','design','gear','blade','slots','id','name','armed','spell','atk','hit','hp','pose','posed','bloom','book','job','skill','death')}|dict(casting=bool(p.get('casting')),shielded=p.get('shield',0)>now and p.get('absorb',0)>0 or p.get('guard',0)>now,emote=p.get('emote','') if now-p.get('emoted',0)<2 else '',pickupFace=p.get('pickupFace',0),reachItem=p.get('reachItem',False),aim=p.get('aim',0),reach=p.get('reach',1),swing=now-p['atk']<.24,flash=now-p['hit']<.2)

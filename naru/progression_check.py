@@ -126,7 +126,7 @@ for n,scale in enumerate((1,1.75,2.45,3.1),1):
     for i in range(n):
         w.join(str(i),0)
         hero=w.users[str(i)]
-        hero.update(z=4,x=22,y=8,lv=9,credit=now,quest=True,leader=w.users['0']['id'])
+        hero.update(autoLoot=True,z=4,x=22,y=8,lv=9,credit=now,quest=True,leader=w.users['0']['id'])
     p=w.users['0']
     boss=w.spawn(51)
     w.strike(p,boss,1,now)

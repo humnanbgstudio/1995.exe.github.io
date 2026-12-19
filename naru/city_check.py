@@ -72,3 +72,38 @@ assert p['lv']==99 and not p['training']
 for i in range(72000):w.grow(p,w.reward(dict(lv=99,k=0),p,1)[0])
 assert p['training']==400*w.balance['xpPerPoint']
 print('PASS',units,'equivalent kills to 99 and 72000 more to 400 training points')
+
+# Keep existing accounts on their prior loot behavior. New characters opt in.
+saved=json.loads(server.load_hero('walk'))
+saved.update(quest=True,z=0,x=7,y=7,slots=[1,0,0],owned=[1])
+saved.pop('autoLoot',None)
+server.store_hero('walk',json.dumps(saved))
+p=enter('walk')
+assert p['autoLoot'] and p['slots']==[1,0,0]
+w.act('walk',{'a':'autoLoot'},now)
+assert not enter('walk')['autoLoot']
+p=enter('new')
+assert not p['autoLoot']
+p.update(z=25,x=25,y=6,lv=9)
+boss=next(m for m in w.mobs if m.get('rat')=='거대쥐')
+pots=p['pot']
+assert '지킵니다' in w.act('new',{'a':'cache'},now)
+p.update(x=boss['x']-1,y=boss['y'])
+assert w.strike(p,boss,999,now)
+assert any('거대쥐가죽' in d['goods'] for d in w.drops)
+p.update(x=25,y=6)
+w.act('new',{'a':'cache'},now)
+p=enter('new')
+w.act('new',{'a':'cache'},now)
+assert p['pot']==pots+3 and p['cacheFound']
+print('PASS legacy auto-loot, explicit opt-out, new game, den boss and single cache reward')
+
+# In each direction the adjacent creature takes the same damage.
+p.update(z=13,x=6,y=10,lv=1)
+rat=next(m for m in w.mobs if m['z']==13)
+for f,(dx,dy) in enumerate(w.directions):
+    rat.update(x=6+dx,y=10+dy,hp=11)
+    p.update(face=f,atk=0)
+    w.act('new',{'a':'hit'},now)
+    assert rat['hp']==11-w.stats(p)['power']
+print('PASS four melee directions')

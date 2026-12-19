@@ -145,7 +145,7 @@ function moment(x,y,ms,e){
   line(x+2*i,y+2,x+6*i,y-2,'#fffdea');line(x+2*i,y+6,x+5*i,y+9,P)
  }
  c.save();c.globalAlpha=Math.min(1,(510-dt)/180)
- txt(x,y-15-Math.round(dt*.042),e.text,e.color,12,true,true);c.restore()
+ txt(x+(e.color===G?25:-25),y-7-Math.round(dt*.042),e.text,e.color,12,true,true);c.restore()
 }
 let audio,muted=false
 function wake(){
@@ -165,6 +165,7 @@ function track(data,old){
  const ms=performance.now()
  if(!maps[1]&&data.grove)meadow(data.grove,data.terrain)
  if(old?.z!==me.z){
+ focusId=null
  routeWalk=null;nextTile=null;
  moving.clear();sparks.length=0
  if(old&&me.revived!==old.revived){tone(220,90,.35);tone(440,660,.38,.05,.45)}
@@ -208,7 +209,7 @@ function track(data,old){
  if(me.quest&&!old.quest)rewardUntil=ms+2600
  if(me.coin>old.coin){const delay=me.pose==='take'?.18:0;tone(880,880,.13,.035,delay);tone(1320,1320,.21,.022,delay+.07)}
  if(me.lv>old.lv){add('경지 상승! '+me.lv+'성이 되었습니다.','#892313');[392,494,587,784].forEach((n,i)=>tone(n,n,.35,.04,i*.09))}
- if(old.hp>me.hp&&me.hit>old.hit)add('체력 '+(old.hp-me.hp)+' 감소','#882a18')
+ if(old.hp>me.hp&&me.hit>old.hit)add('체력 '+(old.hp-me.hp)+' 감소','#882a18',1)
 }
 const pointer={x:-1,y:-1}
 canvas.addEventListener('pointermove',e=>{
@@ -217,12 +218,14 @@ canvas.addEventListener('pointermove',e=>{
 })
 canvas.addEventListener('pointerleave',()=>pointer.x=-1)
 let rewardUntil=0
+let focusId=null
 function field(ms){
  c.save();c.translate(10,15);c.beginPath();c.rect(0,0,420,324);c.clip()
  let [cx,cy]=tween(me,ms)
  const [left,top]=cameraOrigin(cx,cy)
  c.translate(-left,-top)
  cam=[left,top]
+ if(!maps[me.z]&&me.z>=6)maps[me.z]=district(me.z)
  c.drawImage(maps[me.z],0,0)
  button(10,15,420,324,()=>tapField(pointer.x+10,pointer.y+15))
  squareSites()
@@ -245,15 +248,29 @@ function field(ms){
  txt(x,y-85,'붉은 칸 피하기!',G,12,true,true)
  }
  const hover=floorLoot(left,top)
+ const [dx,dy]=[[0,1],[-1,0],[1,0],[0,-1]][me.face]
+ const focus=s.mobs.find(m=>m.x===me.x+dx&&m.y===me.y+dy)||s.mobs.find(m=>m.id===focusId&&Math.abs(me.x-m.x)+Math.abs(me.y-m.y)<6)
+ if(focus){
+  const [x,y]=tween(focus,ms)
+  disk(x,y,14,5,'#ffb045');disk(x,y,12,4,'#6e2727')
+  txt(cx+dx*14,cy+dy*12+2,['▼','◀','▶','▲'][me.face],G,11,true,true)
+ }
  const chars=me.z===2?canopies:locals().map(([i,x,y])=>({x,y,name:s.npcs[i][2],i}))
  let bubbles=[],avoid=[],names=[]
  const stack=[...chars,...s.players,...s.mobs].map(p=>{
   const point=tween(p,ms)
   return {p,point,foot:point[1]}
  })
- stack.push(...(foreground.get(me.z)||[]))
+ stack.push(...neighbors(me.z,ms),...(foreground.get(me.z)||[]))
  for(const entry of stack.sort((a,b)=>a.foot-b.foot)){
- if(entry.scenery){c.drawImage(entry.scenery,entry.x,entry.y);continue}
+ if(entry.paint){entry.paint();continue}
+ if(entry.scenery){
+  const overlaps=[...s.players,...s.mobs].some(q=>{
+   const [u,v]=pos(q)
+   return v<entry.foot&&v>entry.foot-(entry.scenery.height>100?80:32)&&Math.abs(u-entry.x-entry.scenery.width/2)<entry.scenery.width*.35
+  })
+  c.globalAlpha=overlaps?.42:1;c.drawImage(entry.scenery,entry.x,entry.y);c.globalAlpha=1;continue
+ }
  const {p,point}=entry
  let [x,y,t]=point
  if(x<left-88||x>left+508||y<top-10||y>top+496)continue
@@ -264,14 +281,17 @@ function field(ms){
  }
  if(p.k!=null){
  if(sparks.some(e=>e.fallen&&e.x===p.x&&e.y===p.y&&ms-e.at<510))continue
- creature(p,x,y,t,ms);continue
+ drawMob(p,x,y,t,ms)
+ continue
  }
  avoid.push([x-left-22,y-top-63,x-left+22,y-top-27])
  if(p.i!=null){
  play.npc(x,y,p.i,ms)
- txt(x,y-45,p.name,'#ffe3a6',12,true,true)
+ if(p.i!==3||altNames||Math.abs(me.x-p.x)+Math.abs(me.y-p.y)<3)txt(x,y-45,p.name,'#ffe3a6',12,true,true)
  button(x-left-5,y-top-30,31,59,()=>walkTo(p.x,p.y,()=>talk(p.i),2));continue
  }
+ if(p.id!==me.id&&!me.death&&!p.death&&!s.party.some(q=>q.id===p.id)&&!solo)
+  button(x-left-4,y-top-30,28,48,()=>menu(p.name,['함께 사냥하시겠습니까?'],[['파티 초대',()=>send('invite',{name:p.name})],['취소',()=>{}]]))
  const o=moving.get(p.id),dt=ms-(o?.strike??-1000),active=p.pose!=='take'&&dt<(p.spell?268:440)
  const face=active?p.aim:p.pose==='take'?p.pickupFace:p.face,phase=dt<80?0:dt<155?1:dt<257?2:3
  const stride=[0,1,2,3,3,2,1,0][Math.min(7,Math.floor(t*8))]*((p.x+p.y)%2?1:-1)
@@ -300,7 +320,7 @@ function field(ms){
  let ny=y-50
  while(names.some(([u,v])=>Math.abs(x-u)<46&&Math.abs(ny-v)<13))ny-=13
  names.push([x,ny]);avoid.push([x-left-25,ny-top-12,x-left+25,ny-top])
- txt(x,ny,(p.death?'혼령 ':p.casting?'숨잇기 ':p.shielded?'방어 ':'')+p.name,p.id===me.id?'#d6ffae':s.party.some(q=>q.id===p.id)?'#87e6ff':'#ffffff',12,true,true)
+ if(!focus||Math.abs(focus.x-p.x)>1||Math.abs(focus.y-p.y)>2)txt(x,ny,(p.death?'혼령 ':p.casting?'숨잇기 ':p.shielded?'방어 ':'')+p.name,p.id===me.id?'#d6ffae':s.party.some(q=>q.id===p.id)?'#87e6ff':'#ffffff',12,true,true)
  if(o?.level&&ms-o.level<850){
   const age=ms-o.level
   for(let i=-2;i<=2;i++)box(x+i*6,y-(age*.09+16*i+40)%68,1,9,i%2?G:P)
@@ -308,6 +328,14 @@ function field(ms){
  }
  const msg=s.chat.filter(v=>v[0]===p.id&&s.now-v[3]<4).pop()
  if(msg)bubbles.push([x-left,y-top-63,msg[2].slice(0,22)])
+ }
+ if(focus){
+  const [x,y]=tween(focus,ms)
+  const behind=s.players.some(q=>q.x===focus.x&&q.y===focus.y+1)
+  if(behind){c.globalAlpha=.85;drawMob(focus,x,y,1,ms);c.globalAlpha=1}
+  const v=Math.max(top+18,y-(focus.rat==='거대쥐'?47:32))
+  box(x-14,v,29,5,D);box(x-13,v+1,Math.ceil(27*focus.hp/focus.maxhp),3,'#fb7350')
+  txt(x,v-2,focus.rat||beasts[focus.k]||'적',P,11,true,true)
  }
  for(const e of sparks)if(e.fallen&&ms-e.at<510){
  const [x,y]=pos(e),dt=ms-e.at
@@ -331,16 +359,27 @@ function field(ms){
   bevel(93,276,236,28,'#321e29',G,D)
   txt(211,296,'부활 보호 · 공격하면 해제됩니다.',P,12,true)
  }
- for(let j=0;j<(me.z===3?0:14);j++){
+ for(let j=0;j<([3,13,14,24,25].includes(me.z)?0:14);j++){
  let x=(j*117+ms*.014)%420,y=(j*83+ms*.024)%357
  x+=6*Math.sin(ms*.003+j);box(x,y,3,1,'#ffd3d2');dot(x+1,y+1,'#f48c99')
  }
  c.font='12px neo'
 
  play.bubbles(bubbles,avoid)
- if(hover)bubble(hover[0],hover[1]-12,hover[2],G)
- if(ms<rewardUntil){box(119,295,182,23,D);txt(210,311,'의뢰 완료  +30냥 · 자동 줍기',G,12,true)}
+ if(hover)txt(hover[0],Math.min(316,hover[1]),hover[2],G,11,true,true)
+ if(ms<rewardUntil){box(119,295,182,23,D);txt(210,311,'의뢰 완료  +30냥',G,12,true)}
 
 
  c.restore()
+}
+
+function drawMob(p,x,y,t,ms){
+ if(p.rat){
+  c.save();c.translate(x,y)
+  const scale=({'거대쥐':1.9,'붉은쥐':1.32,'회색쥐':1.15,'새끼들쥐':.84})[p.rat]||1
+  c.scale(scale,scale)
+  if(p.rat==='회색쥐')c.filter='grayscale(1)'
+  if(p.rat==='붉은쥐')c.filter='saturate(3) hue-rotate(-20deg)'
+  creature(p,0,0,t,ms);c.restore()
+ }else creature(p,x,y,t,ms)
 }

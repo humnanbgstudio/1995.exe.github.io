@@ -49,6 +49,11 @@ for(let j=0;j<2;j++)registerItem(['철광석','석탄'][j],j?'숯도깨비 · �
 registerItem('물비늘','물뱀 · 물귀신','약방 매입',()=>{for(let i=0;i<3;i++)oval(i*3-3,i*3-3,4,4,'#428994','#a8f8dc')})
 registerItem('숯불','불씨귀','약방 매입',()=>{oval(0,3,6,4,'#382338','#dc5219');for(let x=-4;x<=4;x++)line(x,2,x,-6+Math.abs(x)+rand(3),x%2?'#fb6a23':G)})
 registerItem('부활부적','월식왕 · 물귀신 · 가마지기','혼령일 때 U로 사용',()=>{bevel(-4,-7,9,15,G,D,D);for(let i=-4;i<5;i+=3)box(-2,i,5,1,'#b32826');line(0,-5,1,5,'#ae3524')},'소모품')
+;['쥐꼬리','회색가죽','붉은송곳니','거대쥐가죽'].forEach((name,i)=>registerItem(name,'창고쥐굴 · '+['들쥐','회색쥐','붉은쥐','거대쥐'][i],'약초방에서 매입',()=>{
+ if(i===0){for(let j=0;j<13;j++)box(j-6,Math.round(Math.sin(j*.5)*4),2,2,'#d59475')}
+ else if(i===2){for(let j=0;j<13;j++)box(-4+Math.floor(j/3),j-6,7-Math.floor(j/2),1,j<4?'#b43728':P)}
+ else{for(let j=-6;j<=6;j++)box(-5+Math.round(Math.cos(j)),j,10+Math.round(Math.sin(j)),1,i===1?'#93908e':'#af6a35');line(-3,-4,2,3,P)}
+}))
 registerItem('갈대심','서문 → 갈대여울 물뱀·수달','5성부터 사부에게 기술 전수',()=>{for(const i of [-2,2]){stick(i-3,7,i+2,-5,P);oval(i+2,-5,2,3,'#fff1b8',P)}box(-4,2,7,2,'#a35b2a')})
 registerItem('먹빛숯','남문 → 빈 숯가마','사부에게 상위 기술 전수',()=>{for(let j=-2;j<4;j++)stick(j-4,5,j+3,-5,j%2?'#514046':'#1e1820');line(-5,4,-1,6,'#aa8267')})
 medicine.forEach((n,i)=>registerItem(n,i?'약방':'약방 · 사냥','체력 회복 · 공용 3초',()=>{

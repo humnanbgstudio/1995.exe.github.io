@@ -1,5 +1,5 @@
 const input=document.querySelector('input')
-let maps,frame,s,me,tab=5,dialog=null,busy=false,queue=[],held='',last=0,logs=[],seen=0,scroll=0,mode='',buttons=[]
+let maps,frame,s,me,tab=0,dialog=null,busy=false,queue=[],held='',last=0,logs=[],seen=0,scroll=0,mode='',buttons=[]
 const zones=['저문나루','달빛들판','달그늘 숲','월식굴','갈대여울','빈 숯가마'],dirs=['ArrowDown','ArrowLeft','ArrowRight','ArrowUp']
 const pos=p=>[14+p.x*28,22+p.y*27]
 function panel(x,y,w,h){
@@ -50,7 +50,7 @@ function paper(){
  bevel(445,216,180,70,'#c6b386','#856443','#fee6b0')
 }
 const recentNotice=new Map()
-function add(t,col=B,kind=1){
+function add(t,col=B,kind=4){
  const now=performance.now()
  if(col==='#7b2010'&&now-(recentNotice.get(t)??-3000)<2000)return
  if(col==='#7b2010'){if(recentNotice.size>90)recentNotice.clear();recentNotice.set(t,now)}
@@ -136,7 +136,7 @@ function paint(ms){
  txt(392,12,'로그아웃',P,12,true,true);button(358,0,68,15,logout)
  txt(220,12,'◆  '+zones[me.z]+'  ◆',P,12,true,true)
  txt(39,12,solo?'혼자 하기':'접속 '+s.count,P,12,true,true)
- ;['전체','전투','획득','채팅'].forEach((t,i)=>chip(11+i*58,376,57,18,t,()=>{logFilter=i;scroll=0},logFilter===i))
+ ;['전체','전투','획득','채팅','시스템'].forEach((t,i)=>chip(11+i*46,376,45,18,t,()=>{logFilter=i;scroll=0},logFilter===i))
  chip(245,376,88,18,'말하기',()=>write('chat'))
  chip(335,376,94,18,me.death?'부활 대기':'상호작용 F',()=>!me.death&&key('KeyF'))
  const list=logs.filter(row=>!logFilter||row[2]===logFilter)
@@ -164,6 +164,7 @@ function choose(i){
  if(fn){dialog=null;fn()}
 }
 function talk(i){
+ if(me.z===25&&Math.abs(me.x-25)+Math.abs(me.y-5)<=1)return send('cache')
  const here=locals().map(([n,x,y])=>[n,Math.abs(x-me.x)+Math.abs(y-me.y)]).sort((a,b)=>a[1]-b[1])
  if(i==null&&me.z===6){
   if(Math.abs(me.x-14)+Math.abs(me.y-9)<=2)return squareAction('bell')
@@ -176,7 +177,7 @@ function talk(i){
  dialog={title:s.npcs[i][2],lines:[
  me.quest?[performance.now()<rewardUntil?'덕분에 오늘 밤 등불을 밝힐 수 있겠소.':'어서 오시오. 오늘도 들판에 나가시는가?']:
  [me.shard>=3?'오, 달조각을 모두 모아 왔구나!':me.shard?'아직 달조각이 '+(3-me.shard)+'개 모자라는구먼.':'창고쥐굴에서 달조각 세 개를 구해 주겠소?',
- '세 개를 건네면 30냥과 자동 줍기를 드리리다.'],
+ '세 개를 건네면 30냥을 드리리다.'],
  ['약초 한 뿌리로 체력을 30 회복한다오.'],['단단한 검일수록 큰 피해를 주지.','세 번까지 벼려 주겠네.'],
  ['검은 눈앞 한 칸, 월광술은 네 칸까지 닿지.','Shift를 누르고 방향을 돌려 보게.'],
  ['달 밝은 밤에 강 건너 사라진 뱃사공…','그가 남긴 것이 달조각이라 하더군.'],
@@ -253,6 +254,7 @@ onkeydown=e=>{
  }
  if(['Space','Enter','Quote','F1','F2','F3','Slash',...dirs].includes(e.code))e.preventDefault()
  if(titleOpen){if(!e.repeat)titleKey(e.code);return}
+ if(routeWalk)nextTile=null
  routeWalk=null
  if(!e.repeat)press(e.code,e.shiftKey)
 }
@@ -282,6 +284,7 @@ for(let b of document.querySelectorAll('nav button')){
  b.onlostpointercapture=()=>held=''
 }
 function send(a,d={}){
+ if(['hit','spell','skill','bloom'].includes(a)){routeWalk=null;nextTile=null}
  if(queue.length<4)queue.push({a,...d})
  poll()
 }
@@ -290,17 +293,17 @@ function update(data){
  me=data.me
 
  if(!old){
- if(!me.quest)goal=me.shard>=3?0:13
+ goal=null
  add('저문성 〉 방향키나 바닥 클릭으로 이동 · F1 도움말','#902743')
  if(!me.quest)add('연화 〉 창고쥐굴에서 달조각 셋을 구해 주세요.')
- add('금빛 출구 클릭 · F 대화 · A 공격 · 쉼표 줍기')
- add('M 지도 · Q 의뢰 · G 파티 · Enter 말하기','#194c47')
+
  }
  if(old&&me.book!==old.book){
  for(let i=0;i<3;i++)if((me.book^old.book)&(1<<i))add('도감에 '+['산토끼','불여우','그늘박쥐'][i]+' 그림을 붙였어요! [B]','#1e5345')
  if(me.book===7)add('사냥 도감을 완성했습니다!','#902743')
  }
  if(old){
+ if(me.hit>old.hit||me.atk>old.atk||me.hp<old.hp||me.earned>old.earned){routeWalk=null;nextTile=null}
  changes(old)
  if(old.earned<me.earned){held='';queue=queue.filter(d=>!['hit','spell'].includes(d.a))}
  if(me.death&&!old.death){dialog=null;routeWalk=null;goal=null;held=''}
@@ -310,7 +313,7 @@ function update(data){
  if(me.job!==old.job&&me.job)add('사부 · '+s.npcs[masters[me.job]][2]+'  F 대화 · K 기술','#145050')
  if(me.invite&&!old.invite)add(me.invite.name+'님의 파티 초대 · G로 확인','#863622')
  if(data.party.length!==s.party.length)add(me.leader?'일행 '+data.party.length+'명 · 10칸 내 기여 시 분배':'파티가 종료되었습니다.','#13564b')
- if(me.earned>old.earned)add('경험 +'+(me.earned-old.earned),'#185446')
+ if(me.earned>old.earned)add('경험 +'+(me.earned-old.earned),'#185446',1)
  }
  track(data,old)
  if(data.city)setupCity(data.city)
