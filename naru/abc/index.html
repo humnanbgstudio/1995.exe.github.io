@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../public/"><title>저문나루 · 조작 비교실</title>
+<style>
+@font-face{font-family:neo;src:url(neodgm.woff2)}
+*{box-sizing:border-box}
+body{background:#121515;color:#e6dfc7;font:15px neo,monospace;margin:0;min-height:100dvh;display:grid;place-items:center}
+main{width:min(98vw,1280px,max(640px,calc(133.33dvh - 198px)));padding:6px 0}
+header,nav,footer{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}
+header{justify-content:space-between;color:#d0b57d}strong{font-size:18px}
+canvas{width:100%;display:block;image-rendering:pixelated;outline:1px solid #70563d}
+button{font:inherit;border:1px solid #55554c;background:#252928;padding:7px 10px;color:inherit;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:#f1d49c}button.on{background:#e3c688;color:#272019;border-color:#ffde9d}
+#run{margin-left:auto}footer,details{font-size:14px;color:#a9bbb5;line-height:1.4}
+summary{cursor:pointer}#line{color:#eed6a6}details button{margin:4px 0}
+.touch{display:none}@media(pointer:coarse){.touch{display:flex;touch-action:none;user-select:none}}
+</style>
+<main>
+<header><strong>저문나루　/　비교실 0.55</strong><span id="line"></span></header>
+<nav><button data-v="0">1　A</button><button data-v="1">2　B</button><button data-v="2">3　C</button>
+<button id="run">▶ 30초 자동</button><button id="reset">처음 R</button><button id="hide">UI 끄기 U</button><button id="sound">소리 켬 M</button></nav>
+<canvas width="1280" height="960" aria-label="저문나루 비교 플레이"></canvas>
+<nav class="touch"><button data-k="1">←</button><button data-k="3">↑</button><button data-k="0">↓</button><button data-k="2">→</button><button data-k="4">검격</button><button data-k="5">줍기</button><button data-k="6">가방</button></nav>
+<footer>방향키 이동　 Shift + 방향키 제자리 회전　 A / Space 검격　 , 줍기　 I 가방　 P 자동</footer>
+<details><summary>교차 비교와 가림 시험</summary>
+<button id="view">화면만 A</button> <button id="motion">움직임만 A</button> <button id="blind">순서 섞고 가리기</button>
+<button id="party">일행 교차 끔</button> <button id="save">화면 저장</button>
+<div id="help"></div>
+가림 시험에서는 1~3의 순서가 무작위로 바뀝니다. 해제하면 순서를 확인할 수 있습니다. 실제 계정과 연결되지 않으며 새로고침하면 초기화됩니다.</details>
+</main>
+<script src="scene.js"></script><script src="play.js"></script>
+<script src="../abc/classic.js"></script><script src="../abc/map.js"></script><script src="../abc/test.js"></script></html>
