@@ -5,12 +5,16 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 db=sqlite3.connect(os.environ.get('YEOUL_DB',ROOT/'play03.sqlite'),check_same_thread=False)
 db.execute('CREATE TABLE IF NOT EXISTS hero(token TEXT PRIMARY KEY, data TEXT)')
+db.execute('CREATE TABLE IF NOT EXISTS hero_v04(token TEXT PRIMARY KEY, data TEXT)')
 lock=threading.Lock()
 from public import world
 from public.world import users, mobs, leave, save
 
 def load_hero(token):
     row=db.execute('SELECT data FROM hero WHERE token=?',(token,)).fetchone()
+    if row and not json.loads(row[0]).get('version'):
+        with db:
+            db.execute('INSERT OR IGNORE INTO hero_v04 VALUES(?,?)',(token,row[0]))
     return row[0] if row else None
 
 def store_hero(token,data):

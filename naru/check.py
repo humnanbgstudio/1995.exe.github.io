@@ -59,21 +59,21 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  key('w')
  for _ in range(7):key('ArrowRight')
  assert p.evaluate('me.z===1')
- with server.lock:server.mobs[0].update(x=2,y=7)
+ with server.lock:server.mobs[0].update(x=2,y=7,next=server.time.monotonic()+20)
  p.wait_for_function("s.mobs.some(m=>m.x===2&&m.y===7)")
  key('Shift+ArrowDown');key('a');assert p.evaluate("s.mobs.find(m=>m.id===0).hp===14")
  key('Shift+ArrowRight');key('1')
  key(',');assert p.evaluate("me.shard===1 && me.pose==='take' && me.reachItem")
  # Move two more monsters into range so spawning is deterministic.
  for i in [2,4]:
-  with server.lock:server.mobs[i].update(x=2,y=7)
+  with server.lock:server.mobs[i].update(x=2,y=7,next=server.time.monotonic()+20)
   key('1');key('Shift+,')
  assert p.evaluate('me.shard===3&&me.lv===2')
  key('ArrowLeft')
  for i in range(8):key('ArrowLeft')
  key('ArrowUp');key('f')
  assert p.evaluate('dialog.title')=='주모 연화'
- key('1');assert p.evaluate('me.quest && me.coin===60')
+ key('1');assert p.evaluate('me.quest && me.coin>=60')
  p.reload();login(p,"tester0");p.wait_for_function('!!me')
  assert p.evaluate("me.name==='나루'&&me.quest")
  with server.lock:
@@ -83,9 +83,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
    server.mobs[i].update(x=x,y=7,hp=22 if i==15 else 30,next=server.time.monotonic()+15)
  p.wait_for_function('me.z===2')
  key('2')
- assert p.evaluate('me.hp===52 && me.shard===1 && me.charge===0 && me.book===3')
+ assert p.evaluate('me.hp===52 && me.shard===0 && me.charge===0 && me.book===3')
  key('Shift+ArrowRight');key('1')
- assert p.evaluate('me.book===7 && me.shard===2 && me.charge===1')
+ assert p.evaluate('me.book===7 && me.shard===0 && me.charge===1')
  key('b')
  p.reload();login(p,"tester0");p.wait_for_function('me?.book===7 && me.charge===1')
  # Real two-client consent, shared XP, separation and exit.
@@ -114,21 +114,22 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
   friend.update(hp=10,x=3)
  key('3');assert q.evaluate('me.hp===38')
  before=p.evaluate('me.earned')
- target(1)
- q.wait_for_function('me.xp===5')
- assert p.evaluate('me.earned')==before+5
+ target(0)
+ q.wait_for_function('me.xp===0')
+ assert p.evaluate('me.earned')==before+12
  p.locator('canvas').screenshot(path='party.png')
  with server.lock:friend.update(x=21)
- target(3)
- assert q.evaluate('me.xp')==5 and p.evaluate('me.earned')==before+15
+ target(2)
+ assert q.evaluate('me.xp')==0 and p.evaluate('me.earned')==before+24
  with server.lock:friend.update(x=3,z=2)
- target(5)
- assert q.evaluate('me.xp')==5
+ target(4)
+ assert q.evaluate('me.xp')==0
  key('Shift+g');q.wait_for_function('!me.leader')
  with server.lock:friend.update(x=3,z=1)
- target(7)
- assert q.evaluate('me.xp')==5 and p.evaluate('me.earned')==before+35
+ target(8)
+ assert q.evaluate('me.xp')==0 and p.evaluate('me.earned')==before+48
  key('t');key('1')
+ with server.lock:hero['bag'][:4]=[2,0,0,1]
  key('c');key('1');assert p.evaluate('me.gear===1')
  with server.lock:hero.update(lv=5,mp=30)
  key('j');key('2');key('t');key('3')

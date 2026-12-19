@@ -36,8 +36,9 @@ assert p['coin']==130 and p['shard']==0
 p.update(z=1,x=13,y=7)
 for m in w.mobs:m.update(next=1200)
 m=w.mobs[3]
-w.strike(p,m,100,1000)
-assert p['shard']==1 and len(p['owned'])==1
+from unittest.mock import patch
+with patch.object(w,'winnings',return_value=['가죽장갑']):w.strike(p,m,100,1000)
+assert p['shard']==0 and len(p['owned'])==1
 p['owned']=[1,2,3,4,5,6,7]
 base=w.stats(p)
 for i in range(3):act('equip',slot=i)
@@ -60,19 +61,21 @@ dog=w.mobs[3];boar=w.mobs[6]
 dog.update(x=13,y=8,next=0)
 boar.update(x=15,y=8,next=0)
 w.tick(1012)
-assert p['hp']==60-6-11
+assert p['hp']==60-6 and boar['rush']
 p.update(hp=1,pot=1)
 w.act('a',dict(a='pot'),1012)
 assert p['hp']==31
 p['hp']=1
 w.tick(1014)
+assert p['death'] and not p['hp']
+w.act('a',dict(a='return'),1014)
 assert not p['z'] and p['hp']==70 and p['revived']==1014
 dog.update(x=10,y=8,next=0)
 for i in range(5):w.tick(1016+i)
 assert (dog['x'],dog['y'])==(dog['sx'],dog['sy'])
 print('PASS respawn, double attack, potion, death, revival, return')
 for j in range(1,5):
-    p.update(z=0,skill=0,mp=30)
+    p.update(z=0,job=0,skill=0,legacy=0,mp=30)
     act('job',i=j)
     p.update(z=1,x=3,y=7)
     m.update(x=4,y=7,hp=100)

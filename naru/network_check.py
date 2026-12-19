@@ -43,32 +43,86 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as w:
  key(p,'g','1');p.fill('main>input:first-of-type','maru');key(p,'Enter')
  key(q,'g','1')
  p.wait_for_function('s.party.length===2')
+ import time
+ from public import world as world
  with server.lock:
-  for m in server.mobs:m.update(next=server.time.monotonic()+80)
+  a,buddy=server.users.values()
+  for m in server.mobs:m.update(next=time.monotonic()+300)
   dog=server.mobs[3]
   dog.update(x=2,y=7,hp=28)
+  world.winnings=lambda k:['가죽장갑','송곳니']
  key(p,'t','1');key(q,'t','1')
  for page in (p,q):key(page,'Shift+ArrowRight')
  key(q,'1')
  p.wait_for_function('s.mobs.find(m=>m.id===3).hp===14')
  key(p,'1')
- q.wait_for_function('me.earned===5 && s.drops.length===1')
- assert p.evaluate('me.earned===5&&s.drops.length===1')
+ q.wait_for_function('me.earned===6 && s.drops.length===1')
+ assert p.evaluate('me.earned===6&&s.drops.length===1')
  key(p,',',',')
- assert p.evaluate('me.coin===20 && me.shard===1 && me.owned.length===1')
+ assert p.evaluate('me.coin===18 && me.shard===1 && me.owned[0]===8 && me.bag[5]===1')
  assert q.evaluate('me.coin===15 && s.drops.length===1')
  key(q,',',',')
- assert q.evaluate('me.coin===20 && me.shard===1')
- slot=p.evaluate('me.owned[0]===4?"z":me.owned[0]===6?"r":"x"')
- key(p,slot)
- q.wait_for_function("s.players.some(v=>v.name==='naru'&&v.slots.some(Boolean))")
- equipped=p.evaluate('me.slots')
- assert equipped==q.evaluate("s.players.find(v=>v.name==='naru').slots")
+ assert q.evaluate('me.coin===18 && me.shard===1')
+ key(p,'x')
+ q.wait_for_function("s.players.some(v=>v.name==='naru'&&v.slots[0]===8)")
+ # Test fixtures are confined to a temporary server. Clients still send actual actions.
+ with server.lock:
+  a.update(hp=12)
+  buddy.update(job=4,lv=60,arts=list(range(11)),credit=0)
+ key(q,'3')
+ p.wait_for_function('me.hp===40')
+ def solo_strike():
+  with server.lock:dog.update(x=2,y=7,hp=1,next=time.monotonic()+300)
+  p.wait_for_timeout(450);key(p,'1')
+  assert not dog['hp']
+ solo_strike()
+ assert a['earned']==12 and buddy['earned']>6
+ print('PASS shared target 28 -> 14 -> 0, XP 6 each, heal only',buddy['earned']-6)
+ amount=buddy['earned']
+ with server.lock:buddy.update(z=2)
+ solo_strike()
+ assert buddy['earned']==amount
+ with server.lock:
+  buddy.update(z=1)
+  world.damage(list(server.users)[1],buddy,999,time.monotonic())
+ solo_strike()
+ assert buddy['earned']==amount and buddy['death']
+ key(q,'t')
+ q.wait_for_function('!me.death&&me.z===0')
+ key(q,'t','1')
+ with server.lock:
+  a.update(hp=1)
+  world.damage(list(server.users)[0],a,100,time.monotonic())
+ p.wait_for_function('!!me.death')
+ key(p,'a',',')
+ assert not a['hp'] and a['shard']==1
+ key(q,'k','6')
+ p.wait_for_function('!me.death && me.hp===Math.floor((55+me.lv*5)/4) && me.z===1',timeout=6000)
+ key(p,'a')
+ assert a['safe']==0
+ with server.lock:buddy['credit']=time.monotonic()
  key(q,'Shift+g')
  p.wait_for_function('!me.leader')
- p.reload();login(p,'naru')
- assert p.evaluate('me.slots')==equipped
- assert p.evaluate('me.shard===1&&me.coin===20')
- print('PASS independent contexts, movement, party, same target HP, XP split, private drops, duplicate pickup, remote gear, leave and login')
+ solo_strike()
+ assert buddy['earned']==amount
+ print('PASS absent, fallen, leave before kill, ghost limits and three-second field revival')
+ key(p,'t','1')
+ with server.lock:
+  a.update(lv=20,coin=3010)
+  for i,n in [(8,15),(9,30),(10,10)]:a['bag'][i]=n
+  a.update(x=11,y=7)
+ p.wait_for_function('me.x===11')
+ key(p,'f','1','f','3','6')
+ assert a['coin']==3009 and a['pot']==5 and not a['bag'][5]
+ with server.lock:a.update(x=4,y=8)
+ p.wait_for_function('me.x===4')
+ key(p,'f','2','1','z')
+ assert a['slots']==[8,5,0] and a['coin']==9
+ for page,name in [(q,'maru'),(p,'naru')]:
+  page.evaluate('logout()');page.wait_for_timeout(550)
+  login(page,name)
+ assert p.evaluate('me.slots.join()==="8,5,0"&&me.coin===9&&me.pot===5&&me.shard===1&&me.bag[8]===0')
+ assert q.evaluate('me.arts.includes(10)&&me.job===4')
+ print('PASS market purchase, sale, forge, equip, logout, relogin and both saves')
  assert not errors,errors
  b.close();srv.shutdown();server.db.close()

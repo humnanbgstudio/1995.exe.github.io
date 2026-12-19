@@ -15,10 +15,16 @@ function landmarks([pond,stream,props]){
   if((i+j)%4===1){disk(x,y,5,2,'#42662c');disk(x,y-1,4,2,'#96b858');box(x,y-4,3,3,'#ffe2ae')}
  }
  for(let y=74;y<H;y++){
-  const u=350+Math.round(3*Math.sin(y*.06))
-  box(u-18,y,36,1,'#756339');box(u-16,y,32,1,'#b79958')
+  const u=350+Math.round(4*Math.sin(y*.06)+2*Math.sin(y*.16))
+  const w=16+Math.round(2*Math.cos(y*.09))+rand(3)
+  box(u-w-2,y,w*2+4,1,'#805d40')
+  box(u-w,y,w*2,1,'#756339');box(u-16,y,32,1,'#b79958')
   box(u-14,y,28,1,'#366d69');box(u-11,y,22,1,'#508e82')
   box(u-11+rand(15),y,rand(7),1,pick(['#a9c7a5','#68ab9d','#397571']))
+ }
+ for(const [x,y] of [[326,111],[333,158],[368,274],[327,354],[368,451],[172,273],[208,239],[256,347],[295,301]]){
+  disk(x,y,11,4,'#8c794d');disk(x-5,y-2,4,3,'#645746')
+  for(let i=0;i<6;i++)reed(x+rand(15)-6,y+rand(4))
  }
  for(const y of [193,382]){
   const height=y===193?52:27
@@ -54,27 +60,57 @@ function landmarks([pond,stream,props]){
   }
  }
 }
-function predator(boar,phase){
- const ink=boar?['#231924','#432934','#704539','#a5754a']:['#291d29','#6c4236','#b57346','#dfac6b']
- const [edge,low,fur,light]=ink
- const w=boar?15:12,h=boar?10:7
- const bob=phase===2?2:0
- c.save();c.translate(0,-bob)
- for(let i=0;i<4;i++){
-  const u=(i<2?-w+3:w-5)+(i%2?3:-3)+(phase===1?2:phase===3?-2:0)*(i%2?1:-1)
-  box(u,-12,4,12,edge);box(u+1,-12,2,10,i%2?fur:low)
+function predator(boar,phase,m,ms){
+ const [ink,low,fur,hi]=boar?['#241821','#48303a','#73493a','#ab7851']:['#231b27','#613d34','#a56741','#dbac6b']
+ const rear=m.face===3,front=m.face===0,ready=m.rush?.length
+ const h=boar?17:14,w=boar?15:12
+ const gait=[0,3,0,-3][phase%4],bite=s.now-m.attack<.24
+ const foot=(u,v,far)=>{
+  const d=far?low:fur
+  box(u-2,v-12,5,10,ink);box(u-1,v-12,3,9,d)
+  box(u-2,v-4,4,4,ink);box(u-1,v-4,2,2,far?low:hi)
  }
- disk(-2,-10-h/2|0,w+1,h+1,edge);disk(-2,-10-h/2|0,w,h,low)
- disk(-3,-13-h/2|0,w-2,h-2,fur)
- for(let i=-w+3;i<w-3;i+=3)box(i,-10-h*1.5+(i%2),3,boar?5:3,i%3?light:low)
- line(-w,-14,-w-5,-20,edge);line(-w,-13,-w-6,-20,fur)
- if(!boar){line(-w-6,-20,-w-6,-24,light);line(-w-5,-20,-w-5,-25,fur)}
- disk(w-1,-16,8,8,edge);disk(w-1,-16,7,7,fur)
- for(let j=0;j<6;j++)box(w-7,-24-j,7-j,1,edge)
- box(w-6,-24,3,3,low)
- box(w,-18,5,3,edge);dot(w+2,-17,'#ffb44a')
- box(w+2,-14,9,6,edge);box(w+2,-14,7,4,boar?'#aa6657':light)
- box(w+8,-14,3,2,edge)
- if(boar){box(w+5,-12,2,6,P);box(w+6,-14,2,4,P)}
- c.restore()
+ const side=!front&&!rear
+ const a=side?w:9
+ for(let j of [-1,1])foot(j*(a-4)-gait*j,-2,true)
+ if(side){
+  for(let i=0;i<11;i++){
+   const y=-h-3-Math.round((boar?3:8)*Math.sin(i*.21))
+   box(-w+2-i,y,3,boar?2:5,ink);box(-w+2-i,y+1,2,boar?1:3,i>7?hi:fur)
+  }
+ }
+ disk(0,-h,a+2,boar?11:8,ink);disk(0,-h,a+1,boar?10:7,low)
+ disk(0,-h-2,a,boar?8:5,fur)
+ for(let j of [-1,1]){
+  const u=j*(a-4)
+  disk(u,-h+3,5,6,low);disk(u-1,-h+2,4,6,fur)
+  foot(u+j*gait,0,false)
+  box(u-2,-h-2,2,6,hi)
+ }
+ if(boar)for(let i=-a+3;i<a;i+=2){
+  const y=-h-10-Math.floor(3*Math.sin(i*.15))
+  box(i,y,2,5,ink);box(i,y+2,1,4,hi)
+ }
+ if(rear){box(-2,-h,4,9,ink);box(-1,-h,2,7,hi);return}
+ const u=side?w+1:0,v=ready?5:bite?3:0
+ c.translate(u+(side&&bite?3:0),-h+v-(boar?0:6))
+ disk(-1,0,9,9,ink);disk(-1,0,8,8,fur)
+ for(const j of [-1,1]){
+  for(let i=0;i<7;i++){
+   box(j*5-3,-6-i,7-i,1,ink)
+   if(i<4)box(j*5-2,-6-i,4-i,1,low)
+  }
+  if(!side||j===1){
+   const x=j*4
+   box(x-2,-3,5,3,ink);dot(x,-2,G);box(x-1,-5,4,1,hi)
+  }
+ }
+ const nose=side?7:0
+ box(nose-5,1,11,7,ink);box(nose-4,1,9,5,boar?'#ae6c55':hi)
+ box(nose+(side?1:-2),1,4,3,ink)
+ if(bite)box(nose-3,6,8,2,'#cc6152')
+ if(boar)for(const j of [-1,1]){
+  box(nose+j*5,1,2,5,P);dot(nose+j*6,0,P)
+ }
+ if(ready)for(let i=0;i<6;i++)box(i*3-10,9+(i+Math.floor(ms/75))%4,2,1,G)
 }

@@ -1,4 +1,4 @@
-const itemNames=['기본','나뭇가지','철검','수련복','가죽갑옷','철갑옷','두건','철투구']
+const itemNames=['기본','나뭇가지','철검','수련복','가죽갑옷','철갑옷','두건','철투구','가죽장갑']
 // Shared atlas coordinates. Every layer has the same foot anchor.
 const play=(()=>{
  const images={}
@@ -14,7 +14,7 @@ const play=(()=>{
  const cache=new Map()
  function gear(p){
   const [w,body,hat]=p.slots
-  return [body?body-2:p.gear&1?2:0,p.armed?(w===1?1:w===2||p.blade?3:2):0,p.design?.hair??p.look,p.design||{},hat]
+  return [body?body-2:p.gear&1?2:0,p.armed?(w===1?1:w===2||p.blade?3:2):0,p.design?.hair??p.look,p.design||{},hat,p.job]
  }
  let mood='',until=0
  function key(k){
@@ -52,13 +52,35 @@ const play=(()=>{
   }
   c.drawImage(cache.get(id),x-32,y-55)
  }
- function actor(x,y,f,a,[dress,w,h,d={},hat=0],emotion,ready=false){
+ function actor(x,y,f,a,[dress,w,h,d={},hat=0,job=0],emotion,ready=false){
   x=Math.round(x);y=Math.round(y)
   const blit=(k,i)=>fabric(k,i,a,f,x,y,d)
   const lower=!ready&&a<7&&w
   const bob=a===2||a===5?-1:0,dy=[2,3,5,9,4,11,5][a-12]??(a===21?11:bob)
   const ink=['#292430','#49302c','#262e49','#592632','#736b76'][d.ink||0]
   function sword(){
+   if(w&&job){
+    const sign=f===1?-1:1,u=x+sign*9,v=y-17+bob
+    if(job===1&&f!==3){
+     disk(u,v,6,8,D);disk(u,v,5,7,'#664032')
+     for(let i=-2;i<=2;i+=2)box(u+i,v-5,1,10,'#995838')
+     box(u-4,v-1,9,2,'#c59a64');box(u-1,v-2,3,4,'#e9bf79')
+    }
+    if(job===2){
+     const dir=a>=7&&a<=11?-1:1
+     line(u,v,u+sign*10,v+dir*11,D);line(u+1,v,u+sign*10+1,v+dir*11,'#bbd2d8')
+     box(u-2,v-1,5,2,'#965338')
+    }
+    if(job===3){
+     box(u-1,v-18,3,31,D);box(u,v-18,1,30,'#b3744d')
+     disk(u,v-19,3,4,D);disk(u,v-19,2,3,'#94b3bd');dot(u,v-20,P)
+     return
+    }
+    if(job===4){
+     for(let j=-7;j<=7;j++)line(u,v,u+j,v-10+Math.floor(j*j/13),j%3?'#e6d8ab':'#936443')
+     box(u-1,v-1,3,4,D);return
+    }
+   }
    if(!lower)return blit('blade',w)
    const side=f===1||f===2,dir=f===1||f===0?-1:1
    const u=x+dir*(side?7:10),v=y-19+bob
@@ -121,7 +143,7 @@ const play=(()=>{
   txt(535,216,'R '+itemNames[p.slots[2]],B,12,true);button(510,186,52,30,()=>key('KeyR'))
   actor(535,183,0,0,parts)
   txt(451,150,'Z 의상',B,12);txt(451,167,outfits[parts[0]],B,12)
-  txt(581,150,'X 무기',B,12);txt(581,184,weapons[parts[1]],B,12)
+  txt(581,150,'X 무기',B,12);txt(581,184,p.armed&&p.job?['','검·방패','쌍검','지팡이','부채'][p.job]:weapons[parts[1]],B,12)
   button(450,137,55,43,()=>key('KeyZ'));button(574,138,49,52,()=>key('KeyX'))
  }
  function player(x,y,p,f,t,dt,active,pose,age,ms){
@@ -170,7 +192,7 @@ const play=(()=>{
   const collapse=fallen?Math.min(3,1+Math.floor((dt-305)/66)):0
   c.translate(x+(hit?-3*d:0)+Math.round(d*lunge*4),y);c.scale(d*scale,scale*(1-collapse*.23))
   if(hit&&dt<264)c.filter='brightness(1.55)'
-  if(m.k>=5)predator(m.k===6,a)
+  if(m.k>=5)predator(m.k===6,a,m,ms)
   else stamp('animals',collapse===3?5:fallen?4:a,m.k===3?1:0,0,0)
   c.restore()
   if(m.k>=5&&!death)txt(x,y-36,beasts[m.k],'#ffb6a1',12,true,true)

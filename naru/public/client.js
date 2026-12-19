@@ -1,6 +1,6 @@
 const input=document.querySelector('input')
 let maps,frame,s,me,tab=0,dialog=null,busy=false,queue=[],held='',last=0,logs=[],seen=0,scroll=0,mode='',buttons=[]
-const zones=['저문나루','달빛들판','달그늘 숲','월식굴'],dirs=['ArrowDown','ArrowLeft','ArrowRight','ArrowUp']
+const zones=['저문나루','달빛들판','달그늘 숲','월식굴','갈대여울','빈 숯가마'],dirs=['ArrowDown','ArrowLeft','ArrowRight','ArrowUp']
 const pos=p=>[14+p.x*28,22+p.y*27]
 function panel(x,y,w,h){
  bevel(x,y,w,h,'#613b21','#391919','#ebbb74')
@@ -98,16 +98,16 @@ function stats(){
  txt(535,276,'B 닫기',B,12,true)
  }else{
  box(444,80,182,205,'#d4c198')
- const lines=tab===1?['공격 '+p.power+'  방어 '+p.armor+'  강화 +'+p.blade,'약초 '+p.pot+' [E]  달조각 '+p.shard,'─ 장비 순환 · 해제 ─',...['X 무기','Z 옷','R 머리'].map((v,i)=>v+'  '+(!i&&!p.armed?'맨손':itemNames[p.slots[i]])),...[[1,2],[3,4,5],[6,7]].map(ids=>ids.filter(n=>p.owned.includes(n)).map(n=>itemNames[n]).join(' ')||'·'),'C 공방  '+['조끼','매듭','옥'].filter((v,i)=>p.gear&(1<<i)).join(' '),...[[0,1],[2,3,4]].map(ids=>ids.map(i=>materials[i]+' '+p.bag[i]).join(' '))]:['방향키 이동  Shift 회전','A 검격　1 월광술','2 꽃바람　3 비기',', 줍기　Shift+, 모두','F 대화　E 약초','T 이동 · 귀환','G 파티　Shift+G 탈퇴','J 전직　C 제작',', 줍기 H 인사 V 손짓','Enter 말하기　M 소리','F2 별명　Esc 닫기','I 가방  W 검 착용']
+ const lines=tab===1?['공격 '+p.power+'  방어 '+p.armor+'  강화 +'+p.blade,'약초 '+p.pot+' [E]  달조각 '+p.shard,'─ 장비 순환 · 해제 ─',...['X 무기','Z 옷','R 머리'].map((v,i)=>v+'  '+(!i&&!p.armed?'맨손':itemNames[p.slots[i]])),...[[1,2,8],[3,4,5],[6,7]].map(ids=>ids.filter(n=>p.owned.includes(n)).map(n=>itemNames[n]).join(' ')||'·'),'C 공방  '+['조끼','매듭','옥'].filter((v,i)=>p.gear&(1<<i)).join(' '),...[[0,1],[2,3,4]].map(ids=>ids.map(i=>materials[i]+' '+p.bag[i]).join(' '))]:['방향키 이동  Shift 회전','A 검격　1 월광술','2 꽃바람　3 비기',', 줍기　Shift+, 모두','F 대화　E 약초','T 이동 · 귀환','G 파티　Shift+G 탈퇴','J 전직　C 제작',', 줍기 H 인사 V 손짓','Enter 말하기　M 소리','F2 별명　Esc 닫기','K 기술 L 재료 P 약 Y 성장']
  lines.forEach((t,i)=>txt(451,95+i*16,t))
  }
  guide(p)
  txt(489,397,p.name+'　 '+p.lv+'성',P)
- ;[['체력',p.hp,55+p.lv*5,'#c6381a'],['마력',p.mp,30,'#355fac'],['경험',p.xp,30*p.lv,'#419561']].forEach(([t,n,max,col],i)=>{
+ ;[['체력',p.hp,55+p.lv*5,'#c6381a'],['마력',p.mp,30,'#355fac'],[p.lv>=99?'수련':'경험',p.lv>=99?p.points:p.xp,p.need||400,'#419561']].forEach(([t,n,max,col],i)=>{
  let y=402+i*16
  bevel(488,y,136,14,D,'#281311','#9d7041')
- box(490,y+2,Math.floor(n/max*132),9,col);box(490,y+3,Math.floor(n/max*132),2,'#fff3aa55')
- txt(492,y+11,t,P,12,false,true);txt(555,y+11,n+' / '+max,'#fff3c8',12,false,true)
+ box(490,y+2,Math.min(132,Math.floor(n/max*132)),9,col);box(490,y+3,Math.min(132,Math.floor(n/max*132)),2,'#fff3aa55')
+ txt(492,y+11,t,P,12,false,true);txt(576,y+11,n+' / '+max,'#fff3c8',String(n).length+String(max).length>11?9:12,true,true)
  })
  txt(490,463,'金 '+p.coin+'냥',G);txt(557,463,('000'+p.x).slice(-3)+' '+('000'+p.y).slice(-3),P)
  button(440,382,42,44,()=>tab=1);button(440,427,42,44,()=>tab=2)
@@ -168,7 +168,7 @@ function talk(i){
  ['검은 눈앞 한 칸, 월광술은 네 칸까지 닿지.','Shift를 누르고 방향을 돌려 보게.'],
  ['달 밝은 밤에 강 건너 사라진 뱃사공…','그가 남긴 것이 달조각이라 하더군.'],
  ['동쪽 길로 나가면 달빛들판이오.','돌아오려면 서쪽으로 오시오.']][i],
- opts:[...(i===0?[...(!me.quest?[['달조각 세 개 건네기',()=>send('quest')]]:[]),['쉬어 가기',()=>send('rest')]]:i===1?[['약초 사기 · 6냥',()=>send('buy')]]:i===2?[['검 강화 · 20냥',()=>send('blade')]]:[]),['돌아가기',()=>{}]]}
+ opts:[...(i===0?[...(!me.quest?[['달조각 세 개 건네기',()=>send('quest')]]:[]),['쉬어 가기',()=>send('rest')]]:i===1?[['약초 사기 · 5냥',()=>send('buy')],['약방',market],['재료 팔기',()=>bags(true)]]:i===2?[['검 강화 · 20냥',()=>send('blade')],['철갑옷 제작 · 20성',()=>menu('철갑옷 · 성공률 100%',['철광석 '+me.bag[9]+'/30　단단한 가죽 '+me.bag[8]+'/15','석탄 '+me.bag[10]+'/10　엽전 '+me.coin+'/3000'],[['제작',()=>send('forge')]])]]:[]),...(masters[me.job]===i?[['사부 · 기술 전수',()=>school(true)],['수련약 보충',()=>send('aid')]]:[]),['돌아가기',()=>{}]]}
 }
 function write(type){
  held='';mode=type;input.value='';input.hidden=false
@@ -178,6 +178,7 @@ function write(type){
 function key(k,shift=false){
  if(!me||!input.hidden)return
  if(dialog){if(k==='Escape')dialog=null;else choose(k==='Enter'?0:Number(k.slice(5))-1);return}
+ if(me.death&&['KeyT','KeyU'].includes(k))return send(k==='KeyT'?'return':'charm')
  if(play.key(k))return
  adventureKey(k,shift)
  if(dirs.includes(k)){
@@ -261,10 +262,13 @@ function update(data){
  if(me.book===7)add('사냥 도감을 완성했습니다!','#902743')
  }
  if(old){
- if(me.revived!==old.revived)add('쓰러졌습니다. 저문나루에서 부활했습니다.','#932828')
+ if(me.death&&!old.death){dialog=null;held=''}
+ if(me.revived!==old.revived)add('부활했습니다. 공격 시 보호 해제.','#932828')
  for(const i of me.owned)if(!old.owned.includes(i))add('장비 획득 · '+itemNames[i]+'  [I] 가방','#16504a')
+ if(me.seal>old.seal)add('사문 무기 증표 '+me.seal+'단계 · 공격력 +'+2*me.seal,G)
+ if(me.job!==old.job&&me.job)add('사부 · '+s.npcs[masters[me.job]][2]+'  F 대화 · K 기술','#145050')
  if(me.invite&&!old.invite)add(me.invite.name+'님의 파티 초대 · G로 확인','#863622')
- if(data.party.length!==s.party.length)add(me.leader?'일행 '+data.party.length+'명 · 5칸 이내 경험치 분배':'파티가 종료되었습니다.','#13564b')
+ if(data.party.length!==s.party.length)add(me.leader?'일행 '+data.party.length+'명 · 10칸 내 기여 시 분배':'파티가 종료되었습니다.','#13564b')
  if(me.earned>old.earned)add('경험 +'+(me.earned-old.earned)+'　'+materials.flatMap((v,i)=>me.bag[i]>old.bag[i]?[v+' +'+(me.bag[i]-old.bag[i])]:[]).join('  '),'#185446')
  }
  track(data,old)
@@ -289,7 +293,7 @@ async function poll(){
  else update(data)
  if(disconnected)add('다시 연결되었습니다.')
  disconnected=false
- }catch{if(!disconnected)add('서버에 연결할 수 없습니다. 재시도 중…');disconnected=true;held=''}
+ }catch(error){console.error(error);if(!disconnected)add('서버에 연결할 수 없습니다. 재시도 중…');disconnected=true;held=''}
  finally{busy=false;if(queue.length)queueMicrotask(poll)}
 }
 document.fonts.load('12px neo').then(()=>{

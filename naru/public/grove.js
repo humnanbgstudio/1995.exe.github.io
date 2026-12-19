@@ -70,6 +70,7 @@ function tween(p,ms){
 }
 function creature(m,x,y,t,ms){
  let f=m.face,d=f===1?-1:1,side=f===1||f===2,back=f===3
+ if(m.k>=7)return wild(m,x,y,t,ms)
  if([0,3,5,6].includes(m.k))return play.animal(m,x,y,t,ms)
  const hit=ms-(moving.get(m.id)?.hurt??-999)-94,pounce=Math.max(0,1-(s.now-m.attack)/.28)
  const h=Math.round(Math.sin(t*Math.PI)*4+pounce*3)
@@ -208,6 +209,14 @@ function field(ms){
  let left=me.z?Math.min(W-420,Math.max(0,cx-210)):0,top=me.z?Math.min(H-357,Math.max(0,cy-201)):0
  c.translate(-left,-top)
  c.drawImage(maps[me.z],0,0)
+ if(me.grave?.[0]===me.z){
+  const [x,y]=pos({x:me.grave[1],y:me.grave[2]})
+  bevel(x-7,y-17,14,17,'#7b7775',P,D);txt(x,y-20,'묘비',G,12,true,true)
+ }
+ for(const m of s.mobs)for(const [i,j] of m.rush||[]){
+  const [x,y]=pos({x:i,y:j})
+  box(x-14,y-19,28,26,'#e5483880');box(x-13,y+6,26,1,'#ffcf72')
+ }
  for(const m of s.mobs)if(m.warn){
  const [x,y]=pos({x:m.warn[0],y:m.warn[1]})
  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)if(Math.abs(i)+Math.abs(j)<=2){
@@ -215,7 +224,7 @@ function field(ms){
  box(u,v,27,26,Math.sin(ms*.02)>0?'#fa454685':'#fa454652')
  box(u,v+25,27,1,'#ffa977')
  }
- txt(x,y-85,'월식 · 붉은 칸 피하기!',G,12,true,true)
+ txt(x,y-85,'붉은 칸 피하기!',G,12,true,true)
  }
  let hover
  for(let d of s.drops){if(sparks.some(e=>e.fallen&&e.x===d.x&&e.y===d.y&&ms-e.at<510))continue;let [x,y]=pos(d)
@@ -251,7 +260,13 @@ function field(ms){
  const stage=pose==='take'?(age<.09?1:age<.26?2:3):pose==='bow'?(age<.14?1:age>.86?3:2):pose==='wave'?Math.floor(age*7)%2:0
  const hit=p.flash&&!active?(s.now-p.hit<.1?2:1):0
  const look=typeof villager==='undefined'?0:p.id===me.id?villager.selected:0
- play.player(x,y,p,face,t,dt,active,pose,age,ms)
+ if(p.death){
+  const elapsed=60-(p.death[3]-Date.now()/1000)
+  c.save();c.translate(x,y)
+  if(elapsed<.65)c.rotate(1.5*Math.min(1,elapsed*3))
+  else{c.globalAlpha=.68;c.filter='grayscale(1) sepia(1) hue-rotate(150deg) brightness(1.55)';c.translate(0,-4+Math.round(Math.sin(ms/250)*2))}
+  play.player(0,0,p,face,t,dt,false,'',0,ms);c.restore()
+ }else play.player(x,y,p,face,t,dt,active,pose,age,ms)
  if(p.spell&&active){
  let [a,b]=[[0,1],[-1,0],[1,0],[0,-1]][face],end=p.reach*27,front=Math.min(end,dt*.83)
  for(let j=Math.max(0,Math.round((dt-145)*.9));j<front;j++){
@@ -268,7 +283,7 @@ function field(ms){
  let ny=y-50
  while(names.some(([u,v])=>Math.abs(x-u)<46&&Math.abs(ny-v)<13))ny-=13
  names.push([x,ny]);avoid.push([x-left-25,ny-top-12,x-left+25,ny-top])
- txt(x,ny,p.name,p.id===me.id?'#d6ffae':s.party.some(q=>q.id===p.id)?'#87e6ff':'#ffffff',12,true,true)
+ txt(x,ny,(p.death?'혼령 ':p.casting?'숨잇기 ':p.shielded?'방어 ':'')+p.name,p.id===me.id?'#d6ffae':s.party.some(q=>q.id===p.id)?'#87e6ff':'#ffffff',12,true,true)
  if(o?.level&&ms-o.level<850){
   const age=ms-o.level
   for(let i=-2;i<=2;i++)box(x+i*6,y-(age*.09+16*i+40)%68,1,9,i%2?G:P)
@@ -288,9 +303,16 @@ function field(ms){
  }
  c.translate(left,top)
  roster()
- if(me.revived&&s.now-me.revived<3){
+ if(me.death){
+  bevel(43,290,334,28,'#1b3046','#a6dbe3',D)
+  txt(210,309,'혼령 '+Math.ceil(me.until-s.now)+'초 · T 귀환 · U 부적 · 일행 부활 대기','#c7fcff',12,true)
+ }
+ if(me.casting){
+  bevel(102,276,216,28,'#243949',G,D);txt(210,296,'숨잇기 · 집중 '+Math.ceil(me.casting[1]-s.now)+'초',P,12,true)
+ }
+ if(me.safe>s.now){
   bevel(93,276,236,28,'#321e29',G,D)
-  txt(211,296,'쓰러져 저문나루에서 부활했습니다.',P,12,true)
+  txt(211,296,'부활 보호 · 공격하면 해제됩니다.',P,12,true)
  }
  for(let j=0;j<(me.z===3?0:14);j++){
  let x=(j*117+ms*.014)%420,y=(j*83+ms*.024)%357
@@ -299,8 +321,9 @@ function field(ms){
  c.font='12px neo'
  if(!me.z&&!me.quest&&!bubbles.length)bubble(154,104,me.shard>=3?'달조각을 가져왔구나!':'달조각을 구해 주겠소?',G)
  play.bubbles(bubbles,avoid)
- if(hover)bubble(hover[0],hover[1]-12,hover[2]?itemNames[hover[2]]+' · 달조각':'달조각 · 5냥',G)
+ if(hover)bubble(hover[0],hover[1]-12,hover[2]?itemNames[hover[2]]+' · 전리품':'개인 전리품',G)
  if(ms<rewardUntil){box(119,305,182,23,D);txt(210,321,'의뢰 완료  +30냥 · 자동 줍기',G,12,true)}
+ if(!me.z){txt(210,97,'▲ 갈대여울',P,12,true,true);txt(210,345,'빈 숯가마 ▼',P,12,true,true)}
  if(!me.z)txt(381,223,'들판 ▶',P,12,true,true)
  c.restore()
 }

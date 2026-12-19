@@ -28,11 +28,12 @@ invite('a','c');accept('a','c')
 invite('a','d');accept('a','d')
 invite('a','e');accept('a','e')
 assert not e['leader']
+for q in [b,c,d]:q['credit']=now
 kill()
-assert xp()==[14,2,2,2,0]
-d['x']=11;c['x']=10
+assert xp()==[14,4,4,4,0]
+d['x']=16;c['x']=15
 kill()
-assert xp()==[18,5,5,2,0]
+assert xp()==[19,9,9,4,0]
 act('a','leave')
 assert c['leader']==b['id']
 act('c','leave');act('d','leave')

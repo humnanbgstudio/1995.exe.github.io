@@ -1,42 +1,47 @@
 const jobs=['떠돌이','철위','비연','화령','약선'],dyes=[0,4,3,1,2]
-const beasts=['산토끼','불여우','그늘박쥐','들쥐','월식왕','들개','멧돼지']
-const materials=['토끼털','여우실','밤날개','낡은 가죽','월식핵']
+const beasts=['산토끼','불여우','그늘박쥐','들쥐','월식왕','들개','멧돼지','물뱀','수달','물귀신','숯도깨비','불씨귀','가마지기']
+const materials=['토끼털','여우실','밤날개','낡은 가죽','월식핵','송곳니','질긴가죽','고기','단단가죽','철광석','석탄','물비늘','숯불','부활부적','갈대심','먹빛 숯']
 const skills=['전직 필요','방패울림','섬광찌르기','불꽃나비','봄비 치유']
 function menu(title,lines,opts){
  held='';nextTile=null;dialog={title,lines,opts}
 }
 function groupMenu(){
  const i=me.invite
- if(i)return menu('일행 초대',[i.name+'님의 파티에 합류할까요?','같은 지역 · 처치 지점 5칸 안에서 경험치 분배'],
+ if(i)return menu('일행 초대',[i.name+'님의 파티에 합류할까요?','같은 지역 · 처치 지점 10칸 안에서 경험치 분배'],
  [['수락',()=>send('accept',{id:i.from})],['거절',()=>send('decline')]])
  const opts=[]
  if(!me.leader||me.id===me.leader&&s.party.length<4)opts.push(['별명으로 초대',()=>write('invite')])
+ if(me.leader===me.id)opts.push(['파티장 위임',()=>menu('새 파티장',[],s.party.slice(1).map(v=>[v.name,()=>send('pass',{id:v.id})]))])
  if(me.leader)opts.push(['파티 탈퇴  Shift+G',()=>send('leave')])
  opts.push(['닫기',()=>{}])
  menu('일행  '+(s.party.length||1)+' / 4',[
- ...s.party.map((p,i)=>(i?'　':'★')+p.name+' · '+jobs[p.job]+' · '+p.lv+'성 · '+zones[p.z]),
- '같은 지역에서 사냥감과 5칸 이내면 경험치 분배','재료와 전리품은 각자 받아요.'],opts)
+ ...s.party.map((p,i)=>(i?'　':'★')+p.name+' · '+jobs[p.job]+' · '+p.lv+'성 · '+zones[p.z]+' '+p.x+','+p.y+' MP'+p.mp),
+ '처치 지점 10칸 · 최근 20초 기여자 분배','재료와 전리품은 각자 받아요.'],opts)
 }
 function adventureKey(k,shift){
  if(k==='KeyG'){
  if(shift&&me.leader)send('leave')
  else groupMenu()
  }
+ if(k==='KeyY')journey()
+ if(k==='KeyK')school()
+ if(k==='KeyL')bags()
+ if(k==='KeyP')menu('회복약',['공용 대기 3초'],medicine.map((n,i)=>[n+' × '+[me.pot,...me.med][i],()=>send('pot',{i})]))
  if(k==='KeyT')menu('나루 길잡이',me.z?['주막 앞으로 돌아갈까요?']:['목적지를 선택하세요. T를 다시 누르면 귀환해요.'],
- me.z?[['주막 귀환',()=>send('travel',{i:0})]]:['1성　달빛들판 · 산토끼와 들쥐','3성　달그늘 숲 · 불여우와 박쥐','5성　월식굴 · 동쪽 끝 월식왕'].map((t,j)=>[(me.lv<1+j*2?'[잠김] ':'')+t,()=>send('travel',{i:j+1})]))
- if(k==='KeyJ')menu('사문 선택',['3성부터 마을에서 자유롭게 바꿀 수 있어요.','[3] 비기 · 마력 6 · 재사용 3초'],
- ['철위　주위 2칸 전체 공격 · 방어 +2','비연　4칸 내 한 대상에 큰 피해','화령　5칸 내 세 대상에 불꽃','약선　5칸 내 자신과 일행 체력 +28'].map((t,j)=>[t,()=>send('job',{i:j+1})]))
- if(k==='KeyC')menu('마을 공방',['재료는 사냥하면 가방에 바로 들어와요.',materials.slice(0,3).map((t,i)=>t+' '+me.bag[i]).join('   '),'낡은 가죽 '+me.bag[3]+'   월식핵 '+me.bag[4],'조끼는 방어 +2, 매듭과 옥은 검·술 +3, +5'],
+ me.z?[['주막 귀환',()=>send('travel',{i:0})]]:['1성　달빛들판 · 산토끼와 들쥐','3성　달그늘 숲 · 불여우와 박쥐','5성　월식굴 · 동쪽 끝 월식왕','3성　갈대여울 · 물귀신','10성　빈 숯가마 · 불씨 셋 먼저'].map((t,j)=>[(me.lv<[1,3,5,3,10][j]?'[잠김] ':'')+t,()=>send('travel',{i:j+1})]))
+ if(k==='KeyJ')menu('사문 선택',[me.job?(me.changes||me.lv>=10?'직업 확정 · '+jobs[me.job]:'9성까지 변경 1회 · 배운 단계 유지'):'3성 전직 · 9성까지 1회 변경 · 10성 확정','[3] 비기 · 마력 6 · 재사용 3초'],
+ ['철위　주위 2칸 공격 · 방어 +2','비연　4칸 내 한 대상에 큰 피해','화령　5칸 내 세 대상에 불꽃','약선　5칸 내 자신과 일행 체력 +28'].map((t,j)=>[t,()=>send('job',{i:j+1})]))
+ if(k==='KeyC')menu('마을 공방',['의뢰 완료 후에는 자동으로 주워요.',materials.slice(0,3).map((t,i)=>t+' '+me.bag[i]).join('   '),'낡은 가죽 '+me.bag[3]+'   월식핵 '+me.bag[4],'조끼는 방어 +2, 매듭과 옥은 검·술 +3, +5'],
  ['토끼털 조끼　털 2 · 낡은 가죽 1','여우 매듭　여우실 2 · 밤날개 1','월영옥　밤날개 2 · 월식핵 1'].map((t,j)=>[(me.gear&(1<<j)?'착용 ':'')+t,()=>send('craft',{i:j})]))
  if(k==='Digit3')send('skill')
 }
 function guide(p){
  const target=s.mobs.find(m=>Math.abs(m.x-p.x)+Math.abs(m.y-p.y)<=1)
- const ready=Math.max(0,Math.ceil(3-(s.now-p.skill)))
- const next=p.lv<3?'3성에 전직 · 숲 개방':!p.job?'마을에서 J 전직':p.lv<5?'5성에 월식굴 개방':p.z===3?'월식왕  (024,008)':'T 길잡이 · 월식굴'
+ const ready=Math.max(0,Math.ceil(3-(s.now-(p.legacy??0))))
+ const next=p.lv<3?'3성 전직 · 갈대여울':!p.job?'마을에서 J 전직':!p.arts.length?'F 사부 · '+s.npcs[masters[p.job]][2]:p.z===5?'불씨 셋 먼저 · 동쪽':p.z===4?'물귀신  (024,008)':p.lv<10?'10성 빈 숯가마 개방':p.z===3?'월식왕  (024,008)':'T 길잡이 · 빈 숯가마'
  const list=[p.invite?'★ G 초대 확인':target?beasts[target.k]+'  '+target.hp+' / '+target.maxhp:'T 이동   G 파티',
  p.job?'3 '+skills[p.job]+(ready?'  '+ready+'초':'  준비'):'J 직업   C 제작',next,
- p.quest?'자동 줍기 · I 가방':'달조각 '+Math.min(3,p.shard)+'/3 · '+(p.shard>=3?'연화 F':'쉼표 줍기')]
+ p.grave?'묘비 '+zones[p.grave[0]]+' '+p.grave[1]+','+p.grave[2]:p.quest?'K 기술 · L 재료 · P 약':'달조각 '+Math.min(3,p.shard)+'/3 · '+(p.shard>=3?'연화 F':'쉼표 줍기')]
  list.forEach((t,i)=>txt(450,316+i*16,t,i===3||!i&&p.invite?'#872b28':D))
 }
 function roster(){
@@ -46,15 +51,18 @@ function roster(){
  button(18,22,228,22,groupMenu)
  }
  s.party.forEach((p,i)=>{
- const y=7+i*19
- box(6,y,136,18,'#241819da')
- box(8,y+15,132,2,'#4c3832');box(8,y+15,Math.floor(132*p.hp/(55+p.lv*5)),2,'#76d590')
+ const y=7+i*26
+ box(6,y,178,25,'#241819da')
+ box(8,y+16,174,6,'#4c3832')
+ box(8,y+16,Math.floor(174*p.hp/(55+p.lv*5)),3,'#76d590')
+ box(8,y+20,Math.floor(174*p.mp/30),2,'#6eaafa')
  txt(10,y+12,(i?'·':'★')+p.name,i?P:G)
- txt(103,y+12,p.z===me.z?String(p.hp):'타지','#99efdb')
+ txt(92,y+12,jobs[p.job]+' '+p.lv,G);txt(147,y+12,p.z===me.z?String(p.hp):'타지','#99efdb')
  })
 }
 
 function newLands(grove,terrain){
+ maps[4]=marsh(false,grove);maps[5]=marsh(true,grove)
  maps[2]=maps[1]
  maps[1]=layer(W,H,()=>{
   c.drawImage(maps[2],0,0)
@@ -109,7 +117,7 @@ function newLands(grove,terrain){
  })
 }
 function aura(p,x,y){
- const t=(s.now-p.skill)/.65
+ const t=(s.now-(p.legacy??0))/.65
  if(t<0||t>1)return
  const col=['',G,'#dba0ff','#ff794d','#81ffb3'][p.job]
  for(let i=0;i<22;i++){
