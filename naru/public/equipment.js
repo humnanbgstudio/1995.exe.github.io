@@ -101,9 +101,9 @@ function inventoryArt(r){
 }
 function installGear(data){
  for(const r of Object.values(data.gear||{})){
-  if(itemArt.has(r.name))continue
-  registerItem(r.name,r.zone?data.names[r.zone]:'사문 상점',data.parts[r.slot],()=>inventoryArt(r),'장비')
-  catalog.get(r.name).gear=r
+  if(itemArt.has(canon(r.name)))continue
+  registerItem(r.name,r.zone?data.names[r.zone]:r.buy?'사문 상점':'대장간',data.parts[r.slot],()=>inventoryArt(r),'장비')
+  catalog.get(canon(r.name)).gear=r
  }
 }
 const kitTabs=['착용','장비','소지품','상점']
@@ -144,7 +144,7 @@ function gearInfo(item,page,index){
  ]:[
   [active?'해제':'착용',act(active?'off':'wear')],
   ...(!active&&slot===7?[['오른반지에 착용',act('wear',8)]]:[]),
-  ...(item.plus<3?[[60*3**item.plus+'냥 강화 · 공격 +1',()=>menu('강화 확인',[r.name+' · '+(active?'착용 중':'미착용'),'장비 공격 '+(r.attack+item.plus)+' → '+(r.attack+item.plus+1)],[[60*3**item.plus+'냥 지불',act('upgrade')],['취소',back]])]]:[]),
+  ...(item.plus<9?[[city.forge[1][item.plus]+'냥 강화 · 공격 +1',()=>forgeConfirm(item,back)]]:[]),
   ...(!active?[[r.sell+'냥 판매',()=>menu('판매 확인',[r.name+' +'+item.plus+' · 미착용',r.sell+'냥 수령 · 능력치 변동 없음'],[[r.sell+'냥에 판매',act('sell')],['취소',back]])]]:[])]
  menu(r.name+' +'+(item.plus||0),[
   city.grades[r.grade]+' · '+city.parts[slot]+' · '+(jobs[r.job]&&r.job?jobs[r.job]:'공용')+' '+r.lv+'성',

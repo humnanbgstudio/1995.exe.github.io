@@ -6,7 +6,7 @@ function cameraOrigin(x,y){
  const reset=cameraZone!==me.z
  cameraZone=me.z
  return [x-210,y-191].map((v,i)=>{
-  const r=i?15:22,limit=i?H-324:W-420
+  const r=i?15:22,limit=i?H-324:(me.z===32?1316:W)-420
   const follow=cameraMode===2&&!reset?Math.max(v-r,Math.min(v+r,cam[i])):v
   return Math.max(0,Math.min(limit,Math.round(follow)))
  })
@@ -37,7 +37,7 @@ function setupCity(data){
 }
 function district(z){
  foreground.set(z,[])
- if([6,7,8,9,20,21,22,23,26,27,28,29,30,31,32,33].includes(z))return layer(W,H,()=>cityGround(z))
+ if([6,7,8,9,20,21,22,23,26,27,28,29,30,31,32,33].includes(z))return layer(z===32?1316:W,H,()=>cityGround(z))
  if(z===17)return layer(W,H,()=>{
   c.drawImage(maps[4],0,0)
   for(let i=0;i<19;i++)wood(343+i*7,261,7,46)

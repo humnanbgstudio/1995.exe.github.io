@@ -85,7 +85,20 @@ function sitePaint(z,[a,b,d,e,type]){
   else if(type==='house')inn(3,0,w-6,z===28?'별당':'민가',z===27)
   else if(type==='tea')inn(2,0,w-4,'찻집',true)
   else if(type==='wall')rampart(0,0,w,76)
-  else if(type==='tower'){watch(0,0,w,'망루');pennant(3,-52,'#8f3430')}
+  else if(type==='store'){
+   for(let i=0;i<3;i++){wood(38*i,-55,6,54);for(let j=0;j<3;j++)crate(14+i*27,-7-j*15)}
+   for(let i=-6;i<w+6;i+=6)wood(i,-68,6,16)
+   sack(2,0);sack(44,-1);line(6,-29,76,-12,G)
+  }else if(type==='tower'&&z===32){
+   for(const i of [10,w-18])wood(i,-113,9,113)
+   for(let i=0;i<4;i++){line(12+i,-5,w-17+i,-78,'#553023');line(12+i,-76,w-17+i,-6,'#97562c')}
+   for(let i=-4;i<w;i+=8)wood(i,-88,8,16)
+   for(let i=-4;i<w;i+=13)wood(i,-110,4,30)
+   wood(-5,-110,w+8,5)
+   for(let i=0;i<25;i++)box(w/2-2*i,-144+i,4*i+2,1,i%4?'#693728':'#bd7240')
+   for(let i=0;i<9;i++)wood(30,-8-i*9,16,3)
+   pennant(4,-72,'#982928')
+  }else if(type==='tower'){watch(0,0,w,'망루');pennant(3,-52,'#8f3430')}
   else if(type==='dry'){
    for(let j of [5,w-11])wood(j,-56,6,57)
    wood(-1,-50,w+2,5)
@@ -134,7 +147,7 @@ function sitePaint(z,[a,b,d,e,type]){
    wood(w/2-31,-93,63,6)
    for(const d of [-1,1]){wood(w/2+d*32,-51,5,52);lamp(w/2+d*32,-43)}
    pennant(w/2,-91,chief?'#9e3129':'#566140')
-   txt(w/2,-59,chief?'두령의 거처':'산적 야영지',P,12,true,true)
+   if(chief){pennant(9,-22,'#a02d27');pennant(w-12,-22,'#a02d27')}
   }else if(type==='palisade'){
    for(let j=0;j<w;j+=9){const k=rand(9);wood(j,-60+k,9,60-k);for(let i=0;i<6;i++)box(j+4-i,-66+i+k,i*2+1,1,'#9e6939')}
    wood(0,-22,w,6)
@@ -142,7 +155,7 @@ function sitePaint(z,[a,b,d,e,type]){
     box(9,-50,w-18,44,'#2d2024')
     for(const i of [30,67]){disk(i,-27,6,8,'#ca9166');box(i-6,-34,13,5,D);box(i-8,-21,17,14,'#81715e')}
     for(let i=9;i<w-6;i+=12)wood(i,-53,4,49)
-    txt(w/2,-59,'포로 수용소',P,12,true,true)
+    wood(0,-51,w,4)
    }
   }else if(type==='coal'||type==='garden'){
    for(let i=0;i<66;i++)disk(7+rand(w-15),-rand(h),7,5,type==='garden'?pick(['#667e37','#93b848']):pick(['#312932','#4c4046']))
@@ -170,7 +183,7 @@ function castleGate(z){
   for(let i of [364,442])lamp(i,260)
  }
 }
-function cityGround(z){
+function cityGround(z,W=z===32?1316:812){
  seed=799+z*17
  const rock=z===31,high=z>=30,stoneRoad=[6,9,28,29,20,21,22,23].includes(z)
  const grass=z===1?'#80994b':rock?'#463d52':z===33?'#475638':z===30?'#605c50':z===32?'#605936':z===7?'#894e37':z===26?'#be884c':'#637746'
@@ -217,11 +230,45 @@ function cityGround(z){
   }
   for(const x of [51,112]){wood(x,245,12,67);pennant(x+5,243,'#913a27')}
   wood(44,238,86,12);txt(87,248,'산채 입구',P,11,true,true)
-  for(let i=0;i<9;i++)prop(z,275+i%3*23,111+Math.floor(i/3)*16,()=>i%2?crate(0,0):sack(0,0))
-  prop(z,289,144,()=>txt(0,-40,'약탈품 창고',P,11,true,true))
-  prop(z,148,414,()=>{watch(-39,0,80,'궁수 초소');pennant(22,-55,'#8c3325')})
-  prop(z,737,130,()=>{wood(-21,-19,42,18);bevel(-21,-28,42,12,'#853834',G,B);box(-3,-18,7,8,G)})
-  for(let j=0;j<16;j++)reed(690+rand(81),117+rand(28))
+  for(const [x,y] of [[299,145],[349,120],[261,168],[312,175],[393,141]])prop(z,x,y,()=>{crate(0,0);sack(12,-6)})
+  for(let i=0;i<1250;i++){
+   const u=920+rand(385),v=95+rand(380)
+   disk(u,v,7,4,pick(['#856147','#886046','#986b48']))
+  }
+  // Broken ledges above the pass and above the narrow southern footpath.
+  for(const top of [82,339]){
+   for(let x=753;x<923;x+=4){
+    const y=top+Math.round(Math.sin(x/19)*5+Math.sin(x/7)*3)+rand(3)
+    box(x,y,5,97,'#3d302b')
+    box(x,y+94,5,9,'#382b2944')
+    box(x,y,5,7,'#767144')
+   }
+   for(let row=0;row<4;row++){
+    for(let x=750+rand(7);x<913;){
+     const w=Math.min(929-x,17+rand(23)),y=top+row*23+rand(6)+Math.round(Math.sin(x/18)*5)
+     const h=22+rand(8),tone=pick(['#594739','#695345','#644b3e'])
+     disk(x+(w>>1),y+h-3,w>>1,6,'#342a28')
+     for(let i=0;i<w;i+=2){
+      const d=Math.max(0,5-Math.min(i,w-i)),j=y+d+Math.floor(i/9)
+      box(x+i,j,2,h-d,i<4?'#796550':i>w-7?'#473632':tone)
+      box(x+i,j,2,4+rand(3),row?'#927860':'#868048')
+      box(x+i,j,2,1,row?'#baa077':'#a5a052')
+      if(rand(5)===0)box(x+i,j+7,2,4+rand(9),'#40303570')
+     }
+     if(!row||rand(5)===0)reed(x+5,y+2)
+     x+=w
+    }
+   }
+  }
+  for(let i=0;i<19;i++){
+   const x=745+i*10,y=257-Math.floor(i*1.1)
+   wood(x,y,10,94);box(x,y,2,94,'#c49357');box(x+8,y,2,94,'#4a2b21')
+   for(const j of [0,92]){wood(x,y+j,10,4);if(i%3===0)wood(x,y+j-19,6,24)}
+  }
+  for(let x=934;x<1291;x+=11)wood(x,53+rand(7),10,35)
+  for(const y of [210,355])prop(z,940,y,()=>pennant(0,0,'#b93323'))
+  for(let i=0;i<30;i++)reed(750+rand(149),470+rand(13))
+  prop(z,1246,130,()=>{wood(-21,-19,42,18);bevel(-21,-28,42,12,'#853834',G,B);box(-3,-18,7,8,G)})
  }else if(z===31){
   mine()
  }else if(z===1){

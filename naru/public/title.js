@@ -135,7 +135,7 @@ function titleScreen(ms){
  })
  txt(210,435,launchMessage||'↑ ↓ 선택    Enter 결정',P,12,true,true)
  txt(210,456,launcher?'두 모드의 계정과 저장은 별개입니다.':solo?'기존 1인 저장은 같은 브라우저에서 열립니다.':'친구와 같은 서버에서 파티를 맺어 보세요.',G,12,true,true)
- bevel(15,13,151,22,'#211c2d','#bb905c',D);txt(90,29,'산채 토벌 v0.87.5',G,11,true)
+ bevel(15,13,151,22,'#211c2d','#bb905c',D);txt(90,29,'산채 토벌 v0.88',G,11,true)
  if(!launcher&&location.protocol==='https:'){
   bevel(447,431,174,29,'#251e32','#ae7661','#140e21')
   txt(534,451,'모드 선택으로 돌아가기',P,12,true)

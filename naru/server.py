@@ -22,6 +22,14 @@ def store_hero(token,data):
     db.execute('INSERT OR REPLACE INTO hero VALUES(?,?)',(token,data))
     db.commit()
 
+db.execute('CREATE TABLE IF NOT EXISTS trade_log(id TEXT PRIMARY KEY, created INTEGER, first_hero TEXT, second_hero TEXT, offers TEXT)')
+def commit_trade(ref,rows,offers):
+    # The handler owns lock. Both hero saves and the receipt commit or roll back together.
+    with db:
+        db.execute('INSERT INTO trade_log VALUES(?,?,?,?,?)',(ref,int(time.time()),rows[0][0],rows[1][0],offers))
+        db.executemany('INSERT OR REPLACE INTO hero VALUES(?,?)',rows)
+
+world.commit_trade=commit_trade
 world.load_hero=load_hero
 world.store_hero=store_hero
 

@@ -275,7 +275,7 @@ function field(ms){
  button(x-left-5,y-top-30,31,59,()=>walkTo(p.x,p.y,()=>talk(p.i),2));continue
  }
  if(p.id!==me.id&&!me.death&&!p.death&&!s.party.some(q=>q.id===p.id)&&!solo)
-  button(x-left-4,y-top-30,28,48,()=>menu(p.name,['함께 사냥하시겠습니까?'],[['파티 초대',()=>send('invite',{name:p.name})],['취소',()=>{}]]))
+  button(x-left-4,y-top-30,28,48,()=>menu(p.name,['함께 사냥하시겠습니까?'],[['파티 초대',()=>send('invite',{name:p.name})],['거래 요청',()=>send('trade',{op:'ask',peer:p.id})],['취소',()=>{}]]))
  const o=moving.get(p.id),dt=ms-(o?.strike??-1000),active=p.pose!=='take'&&dt<(p.spell?268:440)
  const face=active?p.aim:p.pose==='take'?p.pickupFace:p.face,phase=dt<80?0:dt<155?1:dt<257?2:3
  const stride=[0,1,2,3,3,2,1,0][Math.min(7,Math.floor(t*8))]*((p.x+p.y)%2?1:-1)
@@ -361,6 +361,15 @@ function field(ms){
  }
  c.translate(left,top)
  roster()
+ const boss=me.z===32&&me.x>=31&&s.mobs.find(v=>v.role==='두령')
+ if(boss){
+  const pct=100*boss.hp/boss.maxhp
+  const state=boss.targetTiles?.length?'예고 · '+boss.pattern:boss.opening>s.now?'반격 기회':boss.ward?'호위 방어 · 피해 ⅓':boss.engaged&&me.x<33?'거처로 복귀 '+Math.max(0,Math.ceil(18-s.now+(boss.lastSeen||s.now)))+'초':boss.state
+  bevel(77,3,333,42,'#271921',G,D)
+  txt(84,19,'산채두령  '+boss.phase+'단계   '+boss.hp+'/'+boss.maxhp+'   '+pct.toFixed(1)+'%',P,12)
+  box(84,23,317,5,'#553640');box(84,23,Math.ceil(317*pct/100),5,boss.ward?'#9ec7dd':'#d34a29')
+  txt(85,41,state+'   ·   '+(boss.ward?'보호 중':'보호 없음')+'   ·   무적 없음',G,11)
+ }
  if(me.death){
   bevel(43,290,334,28,'#1b3046','#a6dbe3',D)
   txt(210,309,'혼령 '+Math.ceil(me.until-s.now)+'초 · T 귀환 · U 부적 · 일행 부활 대기','#c7fcff',12,true)

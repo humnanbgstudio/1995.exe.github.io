@@ -26,7 +26,7 @@ def project(m, lv, size, job=0):
     return duration, xp, coins
 
 def rows(job=0):
-    mobs = [m for m in w.mobs if m.get('role') not in ('호위궁수','두령') and m['k'] not in (4,9,11,12) and m['rat']!='거대쥐']
+    mobs = [m for m in w.mobs if m.get('role') not in ('호위궁수','호위칼잡이','두령') and m['k'] not in (4,9,11,12) and m['rat']!='거대쥐']
     elapsed = [0.]*4
     for row in w.table[1:31]:
         lv = row['level']
@@ -54,7 +54,7 @@ def schools():
 def rewards():
     for m in w.mobs:
         lv=m['lv']
-        yield [m['id'],w.districts[m['z']],species(m),lv,m['maxhp'],'소환' if m.get('role')=='호위궁수' else w.respawn_delay(m),
+        yield [m['id'],w.districts[m['z']],species(m),lv,m['maxhp'],'소환' if m.get('role','').startswith('호위') else w.respawn_delay(m),
                *sum((list(w.reward(m,{'lv':lv},n)) for n in [1,2,3,4]),[])]
 
 if __name__=='__main__':

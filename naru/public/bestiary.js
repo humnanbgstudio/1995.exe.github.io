@@ -243,75 +243,116 @@ const bestiary=(()=>{
   if(water)box(-1,-16,3,2,hi)
   if(stone)line(-2,-15,3,-16,hi)
  }
- function rogue({k,side,back,step,bite,role,prep}){
-  const chief=role==='두령',axe=chief||role==='도끼병'
-  if(chief)c.scale(1.35,1.35)
-  if(prep)c.translate(-2,-2)
-  if(role==='약탈꾼'){
-   oval(-8,-22,9,11,'#92522f');oval(-10,-23,6,8,'#c08447')
-   line(-14,-29,-7,-18,ivory);box(-11,-34,7,3,'#c29652')
-  }
-
-  const bow=k===18,cloth=({'약탈꾼':'#c38d3d','보초':'#5c6484','칼잡이':'#8f4343','두령':'#b72f21','도끼병':'#64626c','호위궁수':'#803963'})[role]||(bow?'#416051':'#893836'),fold=bow?'#27383b':'#522536',trim=bow?'#84a075':'#c46242'
-  for(const d of signs){
-   const x=d*(side?3+step:4),y=side?0:Math.min(0,d*step)
-   box(x-3,y-14,7,14,ink);box(x-2,y-13,5,9,'#4c4551')
-   box(x-2,y-5,5,2,'#ad8456');box(x-3,y-3,side?9:7,3,ink)
-  }
-  shape(fold,-6,-26,6,-26,9,-11,3,-9,0,-13,-5,-9,-9,-11)
-  shape(cloth,-6,-25,5,-26,4,-16,-6,-15)
-  line(-5,-25,1,-18,trim);line(5,-25,-4,-15,trim)
-  box(-7,-17,15,3,ink);box(0,-17,3,3,'#cb9b5d')
-  for(const d of signs){
-   const x=side?d*6:d*9
-   oval(x,-21,4,6,fold);line(x-2,-24,x,-19,cloth)
-   oval(x,-16,3,3,'#bd8359')
-  }
-  if(bow)for(let i=1;i<=3;i++)line(-7,-20,-9-i*2,-27-i,ivory)
-  const x=side?2:0
-  oval(x,-31,7,7,'#342735')
-  oval(x-2,-38,3,2,ink)
-  if(!back){
-   box(x-5,-33,11,6,'#d79564')
-   for(const d of side?[1]:signs)box(x+d*3,-32,2,2,ink)
-   line(x-5,-28,x,-26,fold);line(x,-26,x+5,-28,fold)
-  }
-  box(x-7,-36,15,3,cloth);line(x-5,-36,x+4,-36,trim)
-  line(x-6,-35,x-12,-31,cloth)
-  if(axe){
-   for(const d of signs){
-    box(6*d-3,-27,8,5,ink);box(6*d-2,-26,6,3,chief?'#c58a42':'#787f89')
-    line(2*d,-34,9*d,-39,ivory)
+ function rogue({k,side,back,step,bite,role,prep,clock}){
+  const lord=role==='두령',axe=lord||role==='도끼병',scout=role==='보초',bow=k===18,bag=role==='약탈꾼'
+  const [fold,cloth,light]=lord?['#50202b','#a2312c','#e86239']:axe?['#382833','#794936','#bd8051']:bow?['#203436','#2c6248','#689251']:scout?['#28283a','#485570','#89919b']:bag?['#56402d','#976535','#c79648']:['#491e2b','#9c2d32','#de5234']
+  const metal='#85818a',bright='#d1d0bd',skin='#e19962',shadow='#974832'
+  const w=lord?11:axe?9:bow?5:scout?7:6,h=lord?10:axe?4:bag?-3:0
+  const reach=bite?5:prep?-3:0,lean=(side?reach:0)+(bag?3:0),low=(bite?3:prep?1:0)+(bag?3:0)
+  const arm=(x,y,u,v,col,depth=2)=>{
+   for(let j=depth;j>=0;j--)for(let i=-j;i<=j;i++){
+    const color=j===depth?ink:j?col:light
+    line(x+i,y,u+i,v,color);line(x,y+i,u,v+i,color)
    }
-   box(-7,-39,15,4,chief?'#d8a338':'#777b7d')
-   if(chief){box(-1,-44,3,8,'#cd2d23');box(-3,-29,7,5,ink)}
-   const X=bite?23:prep?3:15,Y=bite?-8:prep?-45:-34
-   line(8,-13,X,Y,ink);line(9,-13,X+1,Y,'#b77b48')
-   shape('#5f6673',X-7,Y-4,X+5,Y-2,X+8,Y+7,X,Y+4,X-7,Y+6)
-   line(X-7,Y+6,X,Y+4,ivory);line(X,Y+4,X+8,Y+7,ivory)
-   box(X-1,Y-2,3,5,'#bd793c')
-  }else if(role==='보초'){
-   const u=bite?24:12,v=bite?-16:-40
-   line(7,-5,u,v,ink);line(8,-5,u+1,v,'#d4a466');shape(ivory,u-2,v,u+1,v-6,u+3,v)
-   box(-13,-25,10,15,ink);box(-12,-24,8,13,'#70738f');box(-10,-21,4,6,'#d6a555')
-  }else if(bow){
-   line(10,-30,15,-20,'#e2ad69');line(15,-20,11,-7,'#e2ad69')
-   line(10,-30,bite?3:9,-19,ivory);line(bite?3:9,-19,11,-7,ivory)
-   if(!back)line(6,-19,18,-19,ink)
-  }else{
-   const x=bite?23:14,y=bite?-13:-31
-   shape('#9fadb2',10,-17,x,y,13,-16)
-   line(11,-17,x,y,ivory);line(8,-18,14,-16,ember)
   }
+  const shoe=side?3:4
+  for(const d of signs){
+   const x=d*(shoe+(axe?1:0)+(bite?2:0)+Math.round(step*.7)),y=side?Math.min(0,d*step):Math.min(0,d*step*2)
+   arm(d*3,-13,x,y-4,'#514158',3)
+   box(x-3,y-7,6,5,'#543631');box(x-3,y-6,6,1,'#ab6b40')
+   box(x-3,y-3,side?9:7,4,ink);box(x-2,y-3,side?7:5,2,'#815039')
+  }
+  c.save();c.translate(lean,low-h)
+  if(lord)for(const d of signs){
+   shape('#561d29',0,-30,d*11,-28,d*14,-3+h,d*2,-7+h)
+   line(d*9,-23,d*12,-6+h,cloth)
+  }
+  if(bow){
+   arm(-6,-14,-10,-33,'#7d4936',3)
+   for(let j=0;j<3;j++){line(-9+j,-30,-14+j*3,-40,ivory);box(-15+j*3,-41,2,4,cloth)}
+  }
+  const parcel=()=>{oval(-7,-23,9,11,'#96552f');disk(-9,-26,5,6,'#c78946');line(-14,-28,0,-19,ivory);box(-13,-36,6,4,'#af7139')}
+  if(bag&&!back)parcel()
+  const waist=-12+h-low
+  shape(ink,-w,-27,-3,-30,4,-30,w,-26,w-1,-17,w+2,waist,2,waist+2,0,waist-2,-w-2,waist+1)
+  shape(fold,-w+1,-26,0,-29,w-1,-26,w-2,-17,w,waist-1,3,waist,-w,waist-1)
+  shape(cloth,-w+1,-25,-1,-28,3,-21,0,waist-1,-w+2,waist-1)
+  line(-5,-28,1,-22,light);line(5,-27,-4,-18,ivory)
+  if(axe||scout)for(let j=-24;j<waist-1;j+=4)
+   for(let i=-w+2;i<w-2;i+=4){box(i,j,3,3,fold);box(i,j,3,1,i<0?light:cloth);dot(i,j+1,lord?'#efae52':metal)}
+  box(-w,-18+h/2,w*2,4,ink);box(-w,-17+h/2,w*2,1,'#996039');box(-1,-18+h/2,3,3,'#d5a556')
+  for(const d of signs)if(axe||scout){
+   oval(d*w,-26,5,4,fold);box(d*w-3,-28,6,3,lord?cloth:metal);box(d*w-3,-28,5,1,lord?'#eba049':bright)
+  }
+  if(back&&bag)parcel()
+  c.save();c.translate((side?2:0)+(bag?2:0),-34)
+  oval(0,-1,7,8,'#30202a');box(-4,-7,6,2,'#443348')
+  if(!bow&&!axe){oval(-3,-9,3,2,fold);line(-6,-4,-12,-1,cloth);line(-11,-1,-14,-2,light)}
+  if(!back){
+   shape(shadow,-5,-3,5,-3,5,4,2,7,-2,7,-5,4)
+   shape(skin,-4,-2,5,-2,5,3,2,6,-2,5,-4,2)
+   box(-3,-1,6,4,'#f6c180')
+   for(const d of side?[1]:signs){
+    const x=side?4:3*d
+    line(x+d,-2,x-d,-1,ink);box(x,0,1,2,ink);dot(x-d,0,ivory)
+   }
+   box(side?4:-1,4,2,1,shadow)
+   if(lord||axe){shape(ink,-5,2,0,5,5,2,4,7,1,lord?12:8,-4,7);line(-3,5,0,8,'#553842');box(-2,3,5,1,ink)}
+   if(bow||role==='칼잡이')shape(fold,-5,2,1,4,6,2,4,7,-4,6)
+  }else{box(-4,1,8,5,ink);line(-3,1,-3,4,'#513542')}
+  if(axe&&!lord){oval(0,-5,7,5,'#494957');box(-7,-4,15,2,metal);line(-4,-8,0,-9,bright)}
+  else{box(-7,-5,14,3,cloth);box(-5,-5,8,1,light);box(-7,-4,2,4,fold)}
+  c.restore()
+  const grip=(d,x,y)=>{
+   arm(d*w,-24,x,y,fold,3);oval(x,y,3,3,skin);box(x-1,y-1,3,1,ivory)
+  }
+  if(bow){
+   const x=bite?18:14,y=-20,hx=prep?-5:bite?1:5
+   grip(1,x,y);grip(-1,hx,y)
+   for(let i=0;i<2;i++)for(const d of signs){
+    line(x+i,y,x-2+i,y+d*9,i?light:ink);line(x-2+i,y+d*9,x-6+i,y+d*14,'#dc9650')
+    line(x-6,y+d*14,hx,y,ivory)
+   }
+   if(!bite){line(hx,y,x+5,y,bright);box(x+4,y-1,3,3,metal)}
+  }else{
+   const hx=bite?14:prep?5:9,hy=bite?-15:prep?-32:-18
+   let dx=scout?(bite?21:6):axe?(bite?17:prep?-14:7):bite?16:prep?-7:7
+   let dy=scout?(bite?0:-24):axe?(bite?10:prep?-14:-19):bite?3:prep?-15:-14
+   if(bag){dx=Math.round(dx*.55);dy=Math.round(dy*.6)}
+   if(!side&&bite){dx=3;dy=back?-19:16}
+   const u=hx+dx,v=hy+dy
+   const shaft=(a,b)=>[Math.round(hx+dx*a+dy*b),Math.round(hy+dy*a-dx*b)]
+   const [x0,y0]=shaft(axe?-.59:-.32,0)
+   arm(x0,y0,u,v,'#965937',1)
+   if(axe){
+    const r=lord?10:7
+    shape(ink,u-6,v-r,u+2,v-r+2,u+7,v-r-1,u+9,v+4,u+4,v+r,u-6,v+4)
+    shape(metal,u-4,v-r+2,u+5,v-r+2,u+7,v+3,u+3,v+r-2,u-4,v+3)
+    line(u+6,v-r+2,u+7,v+3,bright);line(u+7,v+3,u+3,v+r-1,ivory)
+    box(u-3,v-3,5,6,fold);box(u-2,v-2,3,4,light)
+   }else if(scout){
+    shape(bright,...shaft(.84,0),...shaft(1,.12),...shaft(1.34,0),...shaft(1,-.12))
+    line(u,v,...shaft(1.34,0),ivory)
+   }else{
+    shape(metal,...shaft(.1,.11),...shaft(1.3,.17),...shaft(1,-.09),...shaft(.1,-.11))
+    line(...shaft(.1,.11),...shaft(1.3,.17),ivory)
+    line(...shaft(.1,-.24),...shaft(.1,.24),'#dd9746')
+   }
+   grip(1,hx,hy)
+   if(axe)grip(-1,...shaft(-.35,0))
+   else grip(-1,-w-1,bite?-23:-16)
+   if(scout){oval(-w-1,-18,7,9,'#65606b');oval(-w-1,-18,5,7,fold);box(-w-2,-20,3,4,ivory)}
+  }
+  c.restore()
  }
  return function(m,t,ms,age,dead){
   const k=m.k,clock=Math.floor(ms)+(m.id||0)*127
-  const pose={k,role:m.role,prep:m.targetTiles?.length,rat:m.rat,side:m.face===1||m.face===2,back:m.face===3,clock,dead,
+  const pose={k,role:m.role,prep:m.windup||m.targetTiles?.length,rat:m.rat,side:m.face===1||m.face===2,back:m.face===3,clock,dead,
    walk:t<1,step:t<1?[0,2,1,0,-2,-1][Math.floor(Math.max(0,t)*6)]:0,bite:age>=0&&age<.22}
   if([2,4,16].includes(k))bat(pose)
   else if(k===7)serpent(pose)
   else if(k===3||coats[k])fur(pose)
-  else if(k===17||k===18)rogue({...pose,bite:pose.bite||pose.prep&&k===18})
+  else if(k===17||k===18)rogue(pose)
   else spirit(pose)
  }
 })()

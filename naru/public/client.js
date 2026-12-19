@@ -164,7 +164,7 @@ function choose(i){
  if(fn){dialog=null;fn()}
 }
 function talk(i){
- if(me.z===32&&Math.abs(me.x-26)+Math.abs(me.y-4)<=1)return send("cache")
+ if(me.z===32&&Math.abs(me.x-44)+Math.abs(me.y-4)<=1)return send("cache")
  if(me.z===25&&Math.abs(me.x-25)+Math.abs(me.y-5)<=1)return send('cache')
  const here=locals().map(([n,x,y])=>[n,Math.abs(x-me.x)+Math.abs(y-me.y)]).sort((a,b)=>a[1]-b[1])
  if(i==null&&me.z===6){
@@ -191,7 +191,7 @@ function talk(i){
  ['검은 눈앞 한 칸, 월광술은 네 칸까지 닿지.','Shift를 누르고 방향을 돌려 보게.'],
  ['달 밝은 밤에 강 건너 사라진 뱃사공…','그가 남긴 것이 달조각이라 하더군.'],
  ['동쪽 길로 나가면 달빛들판이오.','돌아오려면 서쪽으로 오시오.']][i],
- opts:[...(i===0?[...(!me.quest?[['달조각 세 개 건네기',()=>send('quest')]]:[]),['쉬어 가기',()=>send('rest')]]:i===1?[['약초 사기 · 5냥',()=>send('buy')],['약방',market],['재료 팔기',()=>bags(true)]]:i===2?[[me.blade>=3?'최고 단계':'검 강화 · '+[60,180,540][me.blade]+'냥',()=>send('blade')],['철갑옷 제작 · 20성',()=>menu('철갑옷 · 성공률 100%',['철광석 '+me.bag[9]+'/30　단단한 가죽 '+me.bag[8]+'/15','석탄 '+me.bag[10]+'/10 · 비용 3000냥','엽전 '+me.coin+' → '+(me.coin-3000)+'냥','방어 '+me.armor+' → '+(me.armor+5-({3:1,4:3,5:5}[me.slots[1]]||0))],[['제작',()=>send('forge')]])],['철검 구입 · 120냥',()=>send('sword')]]:[]),...(masters[me.job]===i?[['사부 · 기술 배우기',()=>school(true)],['수련약 보충',()=>send('aid')]]:[]),['돌아가기',()=>{}]]}
+ opts:[...(i===0?[...(!me.quest?[['달조각 세 개 건네기',()=>send('quest')]]:[]),['쉬어 가기',()=>send('rest')],['개인 보관함',storeMenu]]:i===1?[['약초 사기 · 5냥',()=>send('buy')],['약방',market],['재료 팔기',()=>bags(true)],['회복약 조제',()=>workshopMenu(1)]]:i===2?[[me.blade>=3?'최고 단계':'검 강화 · '+[60,180,540][me.blade]+'냥',()=>send('blade')],['철갑옷 제작 · 20성',()=>menu('철갑옷 · 성공률 100%',['철광석 '+me.bag[9]+'/30　단단한 가죽 '+me.bag[8]+'/15','석탄 '+me.bag[10]+'/10 · 비용 3000냥','엽전 '+me.coin+' → '+(me.coin-3000)+'냥','방어 '+me.armor+' → '+(me.armor+5-({3:1,4:3,5:5}[me.slots[1]]||0))],[['제작',()=>send('forge')]])],['철검 구입 · 120냥',()=>send('sword')],['장비와 연마석 제작',()=>workshopMenu(2)]]:[]),...(masters[me.job]===i?[['사부 · 기술 배우기',()=>school(true)],['수련약 보충',()=>send('aid')]]:[]),['돌아가기',()=>{}]]}
 }
 function write(type){
  held='';mode=type;input.value='';input.hidden=false
@@ -211,6 +211,7 @@ function key(k,shift=false){
  if(me.death&&['KeyT','KeyU'].includes(k))return send(k==='KeyT'?'return':'charm')
  if(me.death&&![...dirs,'Enter','Quote'].includes(k))return
  if(k==='F3')return cycleCamera()
+ if(k==='KeyO')return tradeMenu()
  if(k==='KeyM')return atlas()
  if(k==='KeyQ'){tab=5;return mission()}
  if(k==='F1'||k==='Slash')return helpMenu()
@@ -263,7 +264,7 @@ onkeydown=e=>{
  if(e.key==='Enter'||e.key==='Escape'){
  e.preventDefault()
  const text=input.value.trim()
- if(text&&e.key==='Enter')send(mode,{name:text,text})
+ if(text&&e.key==='Enter'){if(mode==='amount')amountAction?.(Number(text));else send(mode,{name:text,text})}
  input.hidden=true;input.blur()
  }
  return
@@ -350,7 +351,9 @@ function update(data){
  }
  track(data,old)
  if(data.city)setupCity(data.city)
+ const previous=s?.deal
  s=data
+ updateDeal(previous,s.deal)
  for(let [,n,t,at] of s.chat)if(at>seen){
  let line=n+' 〉 '+t
  while(line){let k=1;c.font='12px neo';while(k<=line.length&&c.measureText(line.slice(0,k)).width<398)k++;add(line.slice(0,k-1),'#263651',3);line=line.slice(k-1)}

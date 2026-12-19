@@ -122,7 +122,7 @@ function hotbar(){
   if(pointer.x+10>=x&&pointer.x+10<x+34&&pointer.y>325&&pointer.y<360)bubble(Math.max(70,x),331,i<3&&v==null?['월광술','꽃바람',skills[me.job]][i]:barName(v),G)
  }
  const loot=s.drops.some(d=>Math.abs(d.x-me.x)+Math.abs(d.y-me.y)<=1)
- const cache=me.z===32&&Math.abs(me.x-26)+Math.abs(me.y-4)<=1||me.z===25&&Math.abs(me.x-25)+Math.abs(me.y-5)<=1
+ const cache=me.z===32&&Math.abs(me.x-44)+Math.abs(me.y-4)<=1||me.z===25&&Math.abs(me.x-25)+Math.abs(me.y-5)<=1
  const npc=locals().find(([,x,y])=>Math.abs(x-me.x)+Math.abs(y-me.y)<=2)
  const enemy=s.mobs.some(m=>Math.abs(m.x-me.x)+Math.abs(m.y-me.y)===1)
  chip(362,342,67,32,loot?'줍기 ,':cache?'상자 F':npc?'대화 F':enemy?'공격 A':!me.job&&me.lv>=5?'전직 J':'지도 M',()=>key(loot?'Comma':cache||npc?'KeyF':enemy?'KeyA':!me.job&&me.lv>=5?'KeyJ':'KeyM'),true)
@@ -287,7 +287,7 @@ function hud(){
  flights=flights.filter(e=>now-e.at<300)
  for(const e of flights){const f=(now-e.at)/300;icon(e.name,e.x+(519-e.x)*f,e.y+(266-e.y)*f-Math.round(40*Math.sin(Math.PI*f)))}
 }
-function helpMenu(){menu('조작 안내',['바닥 클릭 · 걷기 / 적 클릭 · 접근 공격','A 검 · 1 월광술 · 2 꽃바람 · 3 비기','F 대화 · 쉼표 줍기 · E 약초','I 가방 · S 장비 · K 기술 · J 전직','Q 의뢰 · C 제작 · Shift+P 약 · Esc 닫기','M 지도 · Q 의뢰 · F3 시점 · Alt 이름','방향키 이동 · Shift 회전 · Esc 정지','Enter 대화 · G 파티 · Shift+G 탈퇴'],[['지도',()=>atlas()],['닫기',()=>{}]])}
+function helpMenu(){menu('조작 안내',['바닥 클릭 · 걷기 / 적 클릭 · 접근 공격','A 검 · 1 월광술 · 2 꽃바람 · 3 비기','F 대화 · 쉼표 줍기 · E 약초','I 가방 · S 장비 · K 기술 · J 전직','Q 의뢰 · C 제작 · Shift+P 약 · Esc 닫기','M 지도 · O 거래 · F3 시점 · Alt 이름','방향키 이동 · Shift 회전 · Esc 정지','Enter 대화 · G 파티 · Shift+G 탈퇴'],[['지도',()=>atlas()],['닫기',()=>{}]])}
 function settings(){menu('설정',[],[[muted?'소리 켜기':'소리 끄기',()=>key('KeyN')],['화면 시점 F3 · '+cameraNames[cameraMode],cycleCamera],[me.quest?'자동 줍기 · '+(me.autoLoot?'켬':'끔'):'자동 줍기 · 의뢰 후',()=>send('autoLoot')],['아이템 이름',()=>showNames=!showNames],['표정 Shift + 4~8',()=>{}],['로그아웃',logout]])}
 
 // The overview and exported diagram share the actual two-way gate graph.

@@ -112,12 +112,12 @@ assert archer['angry']>2411
 print('PASS fleeing, aggressive, passive retaliation, ranged dodge and grouped enemies')
 
 chief=next(m for m in w.mobs if m.get('role')=='두령')
-p.update(x=24,y=9,hp=205,stamps=0)
+p.update(x=42,y=9,hp=205,stamps=0)
 for phase,fraction in enumerate((1,.65,.35),1):
     chief.update(hp=int(chief['maxhp']*fraction),targetTiles=[],angry=2600)
     w.camp_turn(chief,2500+phase*4,'p')
     assert chief['phase']==phase and chief['targetTiles']
-    assert sum(o.get('role')=='호위궁수' and o['hp']>0 for o in w.mobs)==(2 if phase>1 else 0)
+    assert sum(o.get('role','').startswith('호위') and o['hp']>0 for o in w.mobs)==(2 if phase>1 else 0)
 w.strike(p,chief,99999,2550)
 assert p['stamps']==1 and not w.strike(p,chief,1,2551) and p['stamps']==1
 p.update(z=0,stamps=5)

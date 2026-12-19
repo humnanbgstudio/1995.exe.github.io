@@ -15,6 +15,7 @@ def write(name,header,data):
 
 def inventory():
     for r in w.catalog.values():
+        if r['key']=='work-ring':r=dict(r,recipe=list(w.workshop[r['key']][1:4]))
         zones=set()
         foes=set()
         for m in w.mobs:
@@ -76,7 +77,7 @@ def projection():
             lv=row[0]
             zone=row[4]
             line=attr[(j-1)*60+lv*2-1]
-            group=[m for m in w.mobs if w.districts[m['z']]==zone and m.get('role') not in ('호위궁수','두령') and m['k'] not in (4,9,11,12) and m.get('rat')!='거대쥐']
+            group=[m for m in w.mobs if w.districts[m['z']]==zone and m.get('role') not in ('호위궁수','호위칼잡이','두령') and m['k'] not in (4,9,11,12) and m.get('rat')!='거대쥐']
             delay=w.attack_intervals[j if lv>=5 else 0]+.12
             combat=sum(.16+(ceil(m['maxhp']/line[4])-1)*delay for m in group)
             lap=max(combat+SEARCH*len(group),max(w.respawn_delay(m) for m in group)+combat/len(group))
