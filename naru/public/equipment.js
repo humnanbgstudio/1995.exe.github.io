@@ -174,7 +174,7 @@ function cabinetKey(k){
 }
 function previewGear(x,y){
  c.save();c.translate(x,y);c.scale(2,2)
- traveler.draw(0,0,0,{weapon:me.armed?1:0,attack:Infinity},[me.slots[1]?me.slots[1]-2:0,0,me.design?.hair||0,me.design,me.hideHat?0:me.slots[2],me.job,wornTiers(me),me.finery])
+ if(!art06.draw(0,0,me))traveler.draw(0,0,0,{weapon:me.armed?1:0,attack:Infinity},[me.slots[1]?me.slots[1]-2:0,0,me.design?.hair||0,me.design,me.hideHat?0:me.slots[2],me.job,wornTiers(me),me.finery])
  c.restore()
 }
 function paperDoll(rows,selected){

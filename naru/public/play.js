@@ -141,7 +141,7 @@ const play=(()=>{
  function panel(p){
   const parts=gear(p)
   txt(535,216,'R '+itemNames[p.slots[2]],B,12,true);button(510,186,52,30,()=>key('KeyR'))
-  actor(535,183,0,0,parts)
+  if(!art06.draw(535,183,p))actor(535,183,0,0,parts)
   txt(451,150,'Z 의상',B,12);txt(451,167,outfits[parts[0]],B,12)
   txt(581,150,'X 무기',B,12);txt(581,184,weaponTitle(p),B,12)
   button(450,137,55,43,()=>key('KeyZ'));button(574,138,49,52,()=>key('KeyX'))
@@ -173,6 +173,8 @@ const play=(()=>{
   }
   const elapsed=ms-(moving.get(p.id)?.at??-1000)
   const take=pose==='take'?Math.max(0,Math.min(1,age/.13,(.42-age)/.16)):pose==='bow'?.75:em==='8'?1:0
+  const basic=!pose&&!em&&!p.death
+  if(!basic||!art06.draw(x,y,own?me:p,f,walking?odd*3+Math.floor(t*3):-1,active?dt:Infinity,ms))
   traveler.draw(x,y,f,{
    ...traveler.walk(odd,t,elapsed),weapon:p.armed?(p.slots[0]===2?2:1):0,
    guard:p.shielded,rank:p.blade,slot:p.slots[0],

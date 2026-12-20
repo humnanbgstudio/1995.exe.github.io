@@ -161,7 +161,7 @@ function titleScreen(ms){
  // The same traveler that enters the world, standing on the ferry.
  c.save();c.translate(463,397);c.scale(2,2)
  shade(0,0,10,3)
- traveler.draw(0,0,1,{weapon:1})
+ if(!art06.draw(0,0,{armed:true},1))traveler.draw(0,0,1,{weapon:1})
  c.restore()
  if(titleHelp){
   buttons=[]

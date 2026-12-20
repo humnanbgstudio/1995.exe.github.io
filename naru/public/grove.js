@@ -164,6 +164,7 @@ let rewardUntil=0
 let focusId=null
 function field(ms){
  c.save();c.translate(10,15);c.beginPath();c.rect(0,0,420,324);c.clip()
+ art06.reserved.length=0
  let [cx,cy]=tween(me,ms)
  const [left,top]=cameraOrigin(cx,cy)
  c.translate(-left,-top)
@@ -351,13 +352,28 @@ function field(ms){
   let v=Math.max(top+18,y-mobHeight(focus)-(busy?34:0))
   while(names.some(([a,b])=>Math.abs(a-x)<65&&Math.abs(b-v)<16))v-=16
   if(v<top+16)v=Math.min(top+305,y+23)
-  box(x-14,v,29,5,D);box(x-13,v+1,Math.ceil(27*focus.hp/focus.maxhp),3,'#fb7350')
+  let lx=x
+  if(Math.abs(x-cx)<24&&Math.abs(y-cy)<=32){
+    lx=x+(x-left<365?35:-35)
+    v=y-14
+    const dir=Math.sign(lx-x)
+    box(x+dir*18,v+1,2,2,G)
+   }
+  art06.reserved.push([lx,v-4,17,10])
+  box(lx-14,v,29,5,D);box(lx-13,v+1,Math.ceil(27*focus.hp/focus.maxhp),3,'#fb7350')
   const ward=focus.k===12&&s.mobs.some(q=>q.k===11)
-  txt(x,v-2,mobName(focus)+(ward?' [결계]':''),P,11,true,true)
+  txt(lx,v-2,mobName(focus)+(ward?' [결계]':''),P,11,true,true)
+ }
+ if(sparks.length){
+   for(const [x,y,w] of names)art06.reserved.push([x,y-5,w,7])
+   for(const p of [...s.players,...s.mobs]){
+    const [x,y]=tween(p,ms),h=p.k==null?48:mobHeight(p)
+    art06.reserved.push([x,y-h/2,14,h/2+3])
+   }
  }
  for(let j=sparks.length-1;j>=0;j--){
  let e=sparks[j],[x,y]=pos(e)
- if(ms-e.at>710)sparks.splice(j,1);else moment(x,y-14,ms,e)
+ if(ms-e.at>710)sparks.splice(j,1);else art06.impact(x,y-14,ms,e)
  }
  c.translate(left,top)
  const boss=me.z===32&&me.x>=31&&s.mobs.find(v=>v.role==='두령')

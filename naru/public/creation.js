@@ -25,8 +25,9 @@ function creator(){
  for(let j=0;j<4;j++){
   let x=129+j%2*93,y=218+Math.floor(j/2)*103
   c.save();c.translate(x,y);c.scale(2,2);shade(0,0,10,3)
-  traveler.draw(0,0,j,{weapon:1},[0,2,draft.hair,draft]);c.restore()
+  if(!art06.draw(0,0,{design:draft,armed:true},j))traveler.draw(0,0,j,{weapon:1},[0,2,draft.hair,draft]);c.restore()
  }
+ txt(177,326,"기본 모습은 성별만 반영",P,11,true,true)
  options.forEach(([key,label,list],i)=>{
   const y=116+31*i
   if(key==='hair'&&draft.gender){list=femaleHair;label='머리 모양'}

@@ -404,7 +404,7 @@ function drawMob(m,x,y,t,ms,death=null,focused=false){
   }
   c.scale(1,[.75,.5,.25][phase])
  }
- if(hit)c.filter='brightness(1.5)'
+ if(hit&&hurt<55)c.filter='brightness(1.65)'
  bestiary(m,t,ms,age,dead)
  c.restore()
  if(death!==null||focused||m.id==null)return
@@ -414,6 +414,7 @@ function drawMob(m,x,y,t,ms,death=null,focused=false){
   txt(x,v-2,mobName(m)+(ward?' [결계]':''),G,12,true,true)
  }
  if(boss||hurt>=0&&hurt<1450){
+  art06.reserved.push([x,v,13,4])
   box(x-11,v,23,4,D);box(x-10,v+1,Math.ceil(21*m.hp/m.maxhp),2,G)
  }
 }
