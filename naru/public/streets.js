@@ -142,11 +142,12 @@ function neighbors(z,ms){
   const f=Math.min(1,Math.max(0,Math.min(t-1800,7600-t)/2300))
   const x=Math.round(a+(u-a)*f),y=Math.round(b+(v-b)*f)
   const walk=state==='walk'||state==='return',work=state==='work'
-  const face=walk?(a===u?(b<v?0:3):(a<u?2:1))^(state==='return'?3:0):z===7&&!i?2:0
+  const face=walk?(Math.abs(b-v)>Math.abs(a-u)?(b<v?0:3):(a<u?2:1))^(state==='return'?3:0):z===7&&!i?2:0
   return {foot:y,paint(){
    const stroke=(t-7600)%960
    shade(x,y,9,3)
-   traveler.draw(x,y,face,{...(walk?traveler.walk(Math.floor(t/310)%2,t%310/310,t%155):{}),weapon:0,take:work&&stroke<500?.35:0,wave:state==='talk'?1:0},[0,0,i+1,{cloth:d,body:i%2,ink:i%2}])
+   const distance=walk?Math.hypot(u-a,v-b)*(state==='return'?1-f:f):null
+   if(!townfolk.passer(x,y,z,i,d,face,distance))traveler.draw(x,y,face,{...(walk?traveler.walk(Math.floor(t/310)%2,t%310/310,t%155):{}),weapon:0,take:work&&stroke<500?.35:0,wave:state==='talk'?1:0},[0,0,i+1,{cloth:d,body:i%2,ink:i%2}])
    if(z===7&&!i&&work){
     const lift=stroke<350?Math.round(stroke*.07):stroke<460?Math.round((460-stroke)*.22):0
     line(x+7,y-19,x+22,y-31-lift,D);line(x+8,y-19,x+23,y-31-lift,G)

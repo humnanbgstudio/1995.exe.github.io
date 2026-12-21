@@ -238,7 +238,9 @@ function field(ms){
   }})
  }
  if(me.z===20)for(const x of [310,504])for(const y of [254,344])stack.push({foot:y,paint(){
-  shade(x,y,11,3);traveler.draw(x,y,Math.floor(ms/3400)%2?(x===310?2:1):0,{weapon:1},[3,0,0,{cloth:4},7,1])
+  const facing=Math.floor(ms/3400)%2?(x===310?2:1):0
+  shade(x,y,11,3)
+  if(!townfolk.guard(x,y,x===310?0:1,facing))traveler.draw(x,y,facing,{weapon:1},[3,0,0,{cloth:4},7,1])
  }})
  stack.push(...neighbors(me.z,ms),...(foreground.get(me.z)||[]))
  for(const entry of stack.sort((a,b)=>a.foot-b.foot)){
@@ -267,13 +269,21 @@ function field(ms){
  }
  avoid.push([x-left-22,y-top-63,x-left+22,y-top-27])
  if(p.i!=null){
- if(p.i>=6)traveler.draw(x,y,0,{wave:Math.floor(ms/450+p.i)%6===1?1:0},[0,0,1,{cloth:p.i-6,gender:p.i%2}])
- else play.npc(x,y,p.i,ms)
+ shade(x,y,10,3)
+ if(!townfolk.resident(x,y,p.i,ms)){
+  if(p.i>=6)traveler.draw(x,y,0,{wave:Math.floor(ms/450+p.i)%6===1?1:0},[0,0,1,{cloth:p.i-6,gender:p.i%2}])
+  else play.npc(x,y,p.i,ms)
+ }
+ const interact=()=>walkTo(p.x,p.y,()=>talk(p.i),2)
  if(p.i!==3||altNames||Math.abs(me.x-p.x)+Math.abs(me.y-p.y)<3){
   const ny=labelY(x,y-49,32)
-  if(ny!=null)txt(x,ny,p.name,'#ffe3a6',12,true,true)
+  if(ny!=null){
+   txt(x,ny,p.name,'#ffe3a6',12,true,true)
+   const w=Math.ceil(c.measureText(p.name).width)
+   button(x-left+9-Math.ceil(w/2),ny-top+3,w+2,14,interact)
+  }
  }
- button(x-left-5,y-top-30,31,59,()=>walkTo(p.x,p.y,()=>talk(p.i),2));continue
+ button(x-left-5,y-top-34,31,52,interact);continue
  }
  if(p.id!==me.id&&!me.death&&!p.death&&!s.party.some(q=>q.id===p.id)&&!solo)
   button(x-left-4,y-top-30,28,48,()=>menu(p.name,['함께 사냥하시겠습니까?'],[['파티 초대',()=>send('invite',{name:p.name})],['거래 요청',()=>send('trade',{op:'ask',peer:p.id})],['취소',()=>{}]]))
