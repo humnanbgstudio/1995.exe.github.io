@@ -54,8 +54,11 @@ const impact=(x,y,ms,e)=>{
  const dt=ms-e.at-160
  if(dt<0||dt>510)return
  const outgoing=e.color===G||!!e.fallen
- const [u]=pos(me),[dx,dy]=[[0,1],[-1,0],[1,0],[0,-1]][me.aim]
- const mine=outgoing&&moving.get(me.id)?.strike===e.at&&e.x===me.x+dx&&e.y===me.y+dy
+ // A damage event can arrive before the local attack direction is available.
+ const [u]=pos(me)
+ const direction=Number.isInteger(me.aim)&&[[0,1],[-1,0],[1,0],[0,-1]][me.aim]
+ const [dx,dy]=direction||[0,0]
+ const mine=outgoing&&!!direction&&moving.get(me.id)?.strike===e.at&&e.x===me.x+dx&&e.y===me.y+dy
  const sword=mine&&me.armed&&!me.spell
  if(e.fallen&&!mine)return moment(x,y,ms,e)
  const pale='#fff6cb',white='#fffefa'
